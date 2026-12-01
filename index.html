@@ -1,0 +1,1632 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>AresGym Gestión</title>
+<script>
+/* Versión local: guarda los datos en este navegador (localStorage) en lugar de claude.ai */
+(function(){
+  if (window.claude && window.claude.use) return;
+  const KEY = "aresgym-local-v1";
+  let store; try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { store = {}; }
+  const subs = [];
+  function persist(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){ const err = new Error("quota"); err.code = "quota_exceeded"; throw err; } }
+  function split(p){ const i = p.lastIndexOf("/"); return [p.slice(0,i), p.slice(i+1)]; }
+  function snapColl(c){ const o = store[c] || {}; return { metadata:{fromCache:false}, docs:Object.keys(o).map(id=>({id, data:()=>JSON.parse(JSON.stringify(o[id]))})) }; }
+  function snapDoc(p){ const [c,id] = split(p); const v = (store[c]||{})[id]; return { exists: v!==undefined, id, data:()=>v===undefined?undefined:JSON.parse(JSON.stringify(v)) }; }
+  function notify(c){ subs.forEach(s=>{ if (s.c===c) setTimeout(()=>s.fire(),0); }); }
+  const db = {
+    collection(c){ return { onSnapshot(cb){ const s={c, fire:()=>cb(snapColl(c))}; subs.push(s); setTimeout(s.fire,0); return ()=>subs.splice(subs.indexOf(s),1); } }; },
+    doc(p){ const [c,id] = split(p); return {
+      onSnapshot(cb){ const s={c, fire:()=>cb(snapDoc(p))}; subs.push(s); setTimeout(s.fire,0); return ()=>subs.splice(subs.indexOf(s),1); },
+      async set(d){ const prev = store[c]; store[c] = {...(store[c]||{}), [id]: JSON.parse(JSON.stringify(d))}; try { persist(); } catch(e){ store[c]=prev; throw e; } notify(c); },
+      async update(d){ const prev = store[c]; const cur = (store[c]||{})[id]; if (cur===undefined){ const e=new Error("not found"); e.code="not_found"; throw e; } store[c] = {...store[c], [id]: {...cur, ...JSON.parse(JSON.stringify(d))}}; try { persist(); } catch(e){ store[c]=prev; throw e; } notify(c); },
+      async delete(){ if (store[c]) { delete store[c][id]; persist(); notify(c); } }
+    }; }
+  };
+  const downloads = { async save({filename, data}){ const blob = data instanceof Blob ? data : new Blob([data]); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000); } };
+  window.claude = { use: async name => name==="db" ? db : name==="downloads" ? downloads : null };
+})();
+</script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        sky: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  html, body { background: #f8fafc; color: #1e293b; }
+  body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app-root { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+<script>document.documentElement.setAttribute("data-theme-fixed", "light"); window.addEventListener("DOMContentLoaded", () => document.body.className = "bg-slate-50 text-slate-800 font-sans antialiased selection:bg-sky-200 selection:text-sky-900");</script>
+<div id="app-root">
+<!-- Contenedor Principal -->
+    <div class="min-h-screen flex flex-col md:flex-row">
+
+        <!-- Sidebar / Navegación Lateral -->
+        <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-shrink-0 flex flex-col justify-between">
+            <div>
+                <!-- Logo -->
+                <div class="p-6 flex items-center gap-3 border-b border-slate-100">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="dumbbell" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg text-slate-800 tracking-tight leading-none">Ares<span class="text-sky-500">Gym</span></h1>
+                        <span class="text-xs text-slate-400 font-medium">Gestión Integral</span>
+                    </div>
+                </div>
+
+                <!-- Menú de Navegación -->
+                <nav class="p-4 flex md:flex-col gap-2 overflow-x-auto">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-sky-50 text-sky-600 w-full whitespace-nowrap">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                        <span>Resumen General</span>
+                    </button>
+                    <button onclick="switchTab('members')" id="nav-members" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                        <span>Socios y Cuotas</span>
+                    </button>
+                    <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                        <span>Caja y Reportes</span>
+                    </button>
+                    <button onclick="switchTab('routines')" id="nav-routines" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                        <span>Rutinas</span>
+                    </button>
+                    <button onclick="switchTab('checkin')" id="nav-checkin" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="scan-line" class="w-5 h-5"></i>
+                        <span>Control de Acceso</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                        <span>Planes y Config.</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Pie del Sidebar (Info rápida) -->
+            <div class="hidden md:block p-4 m-4 rounded-2xl bg-sky-50/70 border border-sky-100">
+                <div class="flex items-center gap-2 text-sky-700 font-semibold text-xs mb-1">
+                    <i data-lucide="mail-check" class="w-4 h-4"></i>
+                    <span>Avisos de vencimiento</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Desde “Avisos de Hoy” mandás el recordatorio por Gmail o WhatsApp con el mensaje ya armado.
+                </p>
+            </div>
+        </aside>
+
+        <!-- Área de Contenido Principal -->
+        <main class="flex-1 flex flex-col max-w-full overflow-hidden">
+            
+            <!-- Header Superior -->
+            <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-10">
+                <div>
+                    <h2 id="page-title" class="text-xl font-bold text-slate-800">Resumen General</h2>
+                    <p id="current-date" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="runAutoGmailBatch()" class="flex items-center gap-2 bg-white hover:bg-sky-50 text-sky-600 border border-sky-200 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Ver a quién avisar hoy">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Avisos de Hoy</span>
+                    </button>
+                    <button onclick="openNewMember()" class="flex items-center gap-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm shadow-sky-200 transition-all cursor-pointer">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Nuevo Socio</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Contenedor de Vistas -->
+            <div class="p-6 flex-1 overflow-y-auto space-y-6">
+
+                <!-- VISTA 1: DASHBOARD / RESUMEN -->
+                <section id="view-dashboard" class="space-y-6">
+                    <div id="data-banner"></div>
+
+                    <!-- Tarjetas de Métricas (KPIs) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Socios Al Día -->
+                        <div onclick="switchTab('members'); setStatusFilter('ok')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-sky-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Socios al día</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-ok" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-emerald-600 font-medium mt-1">Cuota vigente y activa</p>
+                        </div>
+
+                        <!-- Por Vencer -->
+                        <div onclick="switchTab('members'); setStatusFilter('warning')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-amber-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Por vencer (≤ 5d)</span>
+                                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="clock" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-warning" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-amber-600 font-medium mt-1">Aviso preventivo Gmail</p>
+                        </div>
+
+                        <!-- Cuotas Vencidas -->
+                        <div onclick="switchTab('members'); setStatusFilter('expired')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-rose-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pagos pendientes</span>
+                                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-expired" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-rose-600 font-medium mt-1">Requieren renovación</p>
+                        </div>
+
+                        <!-- Recaudación del Mes -->
+                        <div class="bg-gradient-to-br from-sky-500 to-sky-600 p-5 rounded-2xl text-white shadow-sm shadow-sky-200">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-100">Ingresos del Mes</span>
+                                <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                                    <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-revenue" class="text-3xl font-bold mt-3">$0</p>
+                            <p id="kpi-revenue-sub" class="text-xs text-sky-100 mt-1">Actualizado en tiempo real</p>
+                        </div>
+                    </div>
+
+                    <!-- Alertas de Vencimiento y Pagos Pendientes (Panel de Acción Rápida) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Lista: Cuotas Vencidas (Pendientes de Pago) -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-rose-50/40">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    <h3 class="font-semibold text-slate-800">Avisos de Pagos Pendientes</h3>
+                                </div>
+                                <span id="badge-expired-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">0</span>
+                            </div>
+                            <div id="dashboard-expired-list" class="p-4 divide-y divide-slate-100 flex-1 overflow-y-auto max-h-80">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Lista: Próximos a Vencer -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                    <h3 class="font-semibold text-slate-800">Próximos a Vencer (Aviso Preventivo)</h3>
+                                </div>
+                                <span id="badge-warning-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">0</span>
+                            </div>
+                            <div id="dashboard-warning-list" class="p-4 divide-y divide-slate-100 flex-1 overflow-y-auto max-h-80">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista: Socios que dejaron de pagar (+10 días) - Seguimiento por WhatsApp Web -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                                <div>
+                                    <h3 class="font-semibold text-slate-800">Socios Inactivos / No Pagaron Más (+10 días vencidos)</h3>
+                                    <p class="text-xs text-slate-500">Escribiles directo por WhatsApp Web con un mensaje predeterminado para saber si pasó algo.</p>
+                                </div>
+                            </div>
+                            <span id="badge-inactive-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 self-start sm:self-center">0</span>
+                        </div>
+                        <div id="dashboard-inactive-list" class="p-4 divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 2: SOCIOS Y CUOTAS (CON FILTROS AMPLIADOS E INTUITIVOS) -->
+                <section id="view-members" class="hidden space-y-5">
+                    <!-- Panel Superior de Búsqueda Grande y Filtros -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+                        
+                        <!-- Fila 1: Buscador Grande + Selector de Plan -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                            <div class="lg:col-span-8">
+                                <label for="search-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    Buscar Socio Rápido
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-5 h-5 text-sky-500 absolute left-4 top-1/2 -translate-y-1/2"></i>
+                                    <input type="text" id="search-input" oninput="renderMembersTable()" placeholder="Escribí nombre, apellido, DNI o teléfono..." class="w-full pl-12 pr-10 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-base font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-100 focus:bg-white transition-all">
+                                    <button onclick="clearSearch()" id="clear-search-btn" class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60" title="Limpiar búsqueda">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-4">
+                                <label for="plan-filter" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    Filtrar por Plan / Actividad
+                                </label>
+                                <select id="plan-filter" onchange="renderMembersTable()" class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-sm font-semibold text-slate-700 focus:outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-100 focus:bg-white transition-all cursor-pointer">
+                                    <option value="all">Todos los planes activos</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Fila 2: Botones Grandes de Estado con Contadores -->
+                        <div>
+                            <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                                Filtrar por Estado de Cuota
+                            </span>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                <button onclick="setStatusFilter('all')" id="filter-all" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-sky-500 text-white shadow-sm cursor-pointer">
+                                    <span>Todos</span>
+                                    <span id="count-filter-all" class="px-2 py-0.5 text-xs rounded-lg bg-white/20 text-white">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('ok')" id="filter-ok" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Al día</span>
+                                    <span id="count-filter-ok" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('warning')" id="filter-warning" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Por vencer</span>
+                                    <span id="count-filter-warning" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('expired')" id="filter-expired" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Vencidos</span>
+                                    <span id="count-filter-expired" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('inactive')" id="filter-inactive" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>Inactivos</span>
+                                    <span id="count-filter-inactive" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('baja')" id="filter-baja" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Bajas</span>
+                                    <span id="count-filter-baja" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button onclick="openImport()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"><i data-lucide="file-up" class="w-3.5 h-3.5"></i>Importar planilla</button>
+                        <button onclick="exportSocios()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i>Exportar a Excel</button>
+                    </div>
+
+                    <!-- Tabla de Socios -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                        <th class="py-3.5 px-5">Socio</th>
+                                        <th class="py-3.5 px-5">Plan</th>
+                                        <th class="py-3.5 px-5">Estado Cuota</th>
+                                        <th class="py-3.5 px-5">Vencimiento</th>
+                                        <th class="py-3.5 px-5">Rutina Asociada</th>
+                                        <th class="py-3.5 px-5 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="members-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Se llena dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA: CAJA Y REPORTES -->
+                <section id="view-reports" class="hidden space-y-5">
+                    <div id="rep-tabs" class="flex flex-wrap gap-2"></div>
+                    <div id="reports-content" class="space-y-5"></div>
+                </section>
+
+                <!-- VISTA 3: RUTINAS ASOCIADAS -->
+                <section id="view-routines" class="hidden space-y-6">
+                    <div class="bg-sky-50 border border-sky-100 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 bg-sky-500 text-white rounded-xl">
+                                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-slate-800 text-sm">Biblioteca de Rutinas Generales y Archivos Excel</h3>
+                                <p class="text-xs text-slate-600">Asigná una rutina general del gimnasio a cualquier socio o adjuntale un Excel personalizado.</p>
+                            </div>
+                        </div>
+                        <button onclick="switchTab('settings')" class="px-4 py-2 rounded-xl bg-white border border-sky-200 text-sky-700 hover:bg-sky-100/60 text-xs font-semibold transition-all cursor-pointer self-start sm:self-center">
+                            + Cargar Nuevo Excel General
+                        </button>
+                    </div>
+
+                    <!-- Biblioteca de Rutinas Generales del Gimnasio -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rutinas Generales Disponibles (Previsualizar Excel)</h4>
+                        <div id="general-routines-library" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- Asignación por Socio -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rutina Asignada por Socio</h4>
+                        <div id="routines-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                            <!-- Tarjetas de rutinas por socio -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 4: CONTROL DE ACCESO (CHECK-IN) -->
+                <section id="view-checkin" class="hidden max-w-xl mx-auto space-y-6">
+                    <div class="bg-white p-8 rounded-3xl border border-slate-200/80 shadow-sm text-center space-y-5">
+                        <div class="w-16 h-16 rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center mx-auto">
+                            <i data-lucide="scan-line" class="w-8 h-8"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-800">Control de Ingreso a Sala</h3>
+                            <p class="text-sm text-slate-500 mt-1">Ingresá el DNI o nombre del socio para verificar el estado de su cuota. Por ahora solo consulta: todavía no registra la asistencia.</p>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input type="text" id="checkin-input" onkeyup="if(event.key==='Enter') checkMemberAccess()" placeholder="Ej: 36452189 o Lucas" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <button onclick="checkMemberAccess()" class="px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm transition-all shadow-sm cursor-pointer">
+                                Verificar
+                            </button>
+                        </div>
+
+                        <!-- Resultado del Check-in -->
+                        <div id="checkin-result" class="hidden p-5 rounded-2xl border text-left transition-all">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 5: CONFIGURACIÓN DE PLANES Y RUTINAS BASE -->
+                <section id="view-settings" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        
+                        <!-- Bloque 1: Gestión de Planes y Precios -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                                    <i data-lucide="tags" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base text-slate-800">Planes y Tarifas de AresGym</h3>
+                                    <p class="text-xs text-slate-500">Precios diferenciados para Efectivo y Transferencia.</p>
+                                </div>
+                            </div>
+
+                            <!-- Formulario rápido para agregar plan -->
+                            <form onsubmit="handleAddPlan(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Agregar Nuevo Plan</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <div class="sm:col-span-12">
+                                        <input type="text" id="cfg-plan-name" required placeholder="Nombre (Ej: Pase Estudiante)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-price" required min="0" placeholder="Efectivo ($)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-transfer" required min="0" placeholder="Transf. ($)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-days" required min="1" value="30" title="Duración en días" placeholder="Días" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition-all cursor-pointer">
+                                    + Agregar Plan a AresGym
+                                </button>
+                            </form>
+
+                            <!-- Listado de planes actuales -->
+                            <div id="settings-plans-list" class="divide-y divide-slate-100">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Bloque 2: Rutinas Generales en Excel -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base text-slate-800">Rutinas Generales en Excel</h3>
+                                    <p class="text-xs text-slate-500">Subí planillas Excel generales para asociar rápido a los clientes.</p>
+                                </div>
+                            </div>
+
+                            <!-- Formulario nueva plantilla Excel -->
+                            <form onsubmit="handleAddRoutineTemplate(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Nueva Rutina General (con archivo Excel)</p>
+                                <input type="text" id="cfg-routine-name" required placeholder="Nombre de la rutina (Ej: Musculación 4 Días - Intermedio)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Adjuntar archivo Excel (.xlsx, .xls, .csv) *</label>
+                                    <input type="file" id="cfg-routine-excel" accept=".xlsx,.xls,.csv" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 bg-white border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                                </div>
+                                <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition-all cursor-pointer">
+                                    + Guardar Rutina General
+                                </button>
+                            </form>
+
+                            <!-- Listado de plantillas -->
+                            <div id="settings-routines-list" class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                    </div>
+                
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Bloque 3: Datos del gimnasio y reglas -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                                <div><h3 class="font-bold text-base text-slate-800">Datos del gimnasio y cobros</h3><p class="text-xs text-slate-500">Salen en los comprobantes. La matrícula se sugiere al primer cobro y al volver de una baja.</p></div>
+                            </div>
+                            <form id="cfg-gym-form" onsubmit="handleSaveGym(event)" class="grid grid-cols-2 gap-3">
+                                <div class="col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre</label><input name="nombre" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div class="col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Dirección</label><input name="direccion" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label><input name="telefono" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">CUIT (opcional)</label><input name="cuit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Matrícula ($)</label><input name="matricula" type="number" min="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Pasa a inactivo tras (días)</label><input name="diasInactivo" type="number" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                                <div class="col-span-2"><button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold uppercase tracking-wider cursor-pointer">Guardar configuración</button></div>
+                            </form>
+                            <div class="border-t border-slate-100 pt-4 space-y-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Descuentos</p>
+                                <div id="settings-discounts-list" class="divide-y divide-slate-100"></div>
+                                <form onsubmit="handleAddDiscount(event)" class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-2">
+                                    <input name="dname" required placeholder="Ej: Familiar" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    <select name="dtipo" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"><option value="pct">%</option><option value="monto">$ fijo</option></select>
+                                    <input name="dvalor" type="number" min="0" required placeholder="10" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    <button type="submit" class="px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer">+</button>
+                                </form>
+                            </div>
+                        </div>
+                        <!-- Bloque 4: Carga inicial -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center"><i data-lucide="file-up" class="w-5 h-5"></i></div>
+                                <div><h3 class="font-bold text-base text-slate-800">Carga inicial de socios</h3><p class="text-xs text-slate-500">Pasá a la app los socios que hoy están en papel o en una planilla.</p></div>
+                            </div>
+                            <p class="text-sm text-slate-600">Subí el Excel o CSV (o pegá las filas). La app reconoce las columnas de nombre, DNI, teléfono, email, plan, vencimiento y apto, y te muestra una vista previa antes de guardar. Si están en papel, descargá la planilla modelo, completala y subila.</p>
+                            <div class="flex flex-wrap gap-2"><button onclick="openImport()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm cursor-pointer">Importar socios</button><button onclick="downloadImportTemplate()" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer">Descargar planilla modelo</button></div>
+                            <div id="cfg-examples"></div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL 1: ALTA / EDICIÓN DE SOCIO -->
+    <div id="modal-new-member" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-xl border border-slate-100 flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div class="flex items-center gap-2.5"><div class="p-2 bg-sky-50 text-sky-600 rounded-xl"><i data-lucide="user-plus" class="w-5 h-5"></i></div><h3 id="member-form-title" class="font-bold text-lg text-slate-800">Alta de Nuevo Socio</h3></div>
+                <button onclick="closeModal('modal-new-member')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="member-form" onsubmit="handleNewMember(event)" class="flex flex-col min-h-0" novalidate>
+              <div class="px-6 py-4 space-y-4 overflow-y-auto">
+                <input type="hidden" id="new-id">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre y Apellido *</label><input type="text" id="new-name" placeholder="Ej: Sofía Martínez" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">DNI *</label><input type="text" id="new-dni" inputmode="numeric" placeholder="Ej: 38456123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono (WhatsApp)</label><input type="tel" id="new-phone" placeholder="Ej: 3496 551234" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                </div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico (opcional)</label><input type="email" id="new-email" placeholder="Ej: sofia.martinez@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Plan / Actividad</label><select id="new-plan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></select></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Descuento</label><select id="new-discount" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Apto físico vence</label><input type="date" id="new-apto" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de nacimiento</label><input type="date" id="new-birth" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                </div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Contacto de emergencia</label><input type="text" id="new-emergency" placeholder="Nombre y teléfono" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Dirección</label><input type="text" id="new-address" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de alta</label><input type="date" id="new-alta" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">¿Cómo nos conoció?</label><select id="new-origin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"><option value=""></option><option>Instagram</option><option>Recomendación de un socio</option><option>Pasó por la puerta</option><option>Google / Maps</option><option>Otro</option></select></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Rutina General Asociada</label><select id="new-routine-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></select></div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200/70 p-3 rounded-xl space-y-2">
+                    <label class="block text-[11px] font-semibold text-slate-600">¿Es rutina personalizada? Subí su Excel propio (opcional):</label>
+                    <input type="file" id="new-custom-excel" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer">
+                </div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><input type="text" id="new-notes" placeholder="Lesiones, objetivos, horarios…" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                <div id="member-form-pay-row" class="bg-sky-50/70 border border-sky-100 p-3.5 rounded-xl flex items-center gap-2">
+                    <input type="checkbox" id="new-paid-now" checked class="w-4 h-4 text-sky-600 rounded focus:ring-sky-500">
+                    <label for="new-paid-now" class="text-xs font-semibold text-slate-700">Cobrar la primera cuota al guardar</label>
+                </div>
+                <p id="member-form-error" class="text-sm font-medium text-rose-600" role="alert"></p>
+              </div>
+              <div class="flex justify-end gap-2 px-6 py-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-new-member')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" id="member-form-submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm disabled:opacity-50">Guardar Socio</button>
+              </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: REGISTRAR PAGO DE CUOTA -->
+    <div id="modal-payment" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-xl border border-slate-100 flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div class="flex items-center gap-2.5"><div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><i data-lucide="banknote" class="w-5 h-5"></i></div><h3 class="font-bold text-lg text-slate-800">Registrar Pago de Cuota</h3></div>
+                <button onclick="closeModal('modal-payment')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handlePaymentSubmit(event)" class="flex flex-col min-h-0">
+              <div class="px-6 py-4 space-y-4 overflow-y-auto">
+                <input type="hidden" id="pay-member-id">
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+                    <p class="text-xs text-slate-500">Socio seleccionado</p>
+                    <p id="pay-member-name" class="font-bold text-slate-800 text-base mt-0.5">-</p>
+                    <p id="pay-member-status" class="text-xs mt-1.5 flex flex-wrap items-center gap-2">-</p>
+                </div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Plan</label><select id="pay-plan" onchange="recalcPayment(true)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></select></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Medio de Pago</label><select id="pay-method" onchange="updatePaymentAmountByMethod()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"><option value="Efectivo">Efectivo</option><option value="Transferencia">Transferencia</option><option value="Mercado Pago / QR">Mercado Pago / QR</option><option value="Tarjeta Débito">Tarjeta Débito</option></select></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Descuento</label><select id="pay-discount" onchange="recalcPayment(false)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Período desde</label><input type="date" id="pay-from" onchange="recalcPayment(true)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nuevo vencimiento</label><input type="date" id="pay-to" onchange="recalcPayment(false)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 -mt-2">Si está al día o se atrasó poco, el período arranca en su vencimiento anterior y no pierde días.</p>
+                <label id="pay-enroll-row" class="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" id="pay-enroll" onchange="recalcPayment(false)" class="w-4 h-4 rounded"><span id="pay-enroll-label">Cobrar matrícula</span></label>
+                <div id="pay-breakdown" class="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-3.5 text-sm text-slate-700 space-y-1"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Monto que paga ($)</label><input type="number" id="pay-amount" min="0" oninput="payState && (payState.touched = true); recalcPayment(false)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 font-semibold text-base"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nota (opcional)</label><input type="text" id="pay-note" placeholder="N° de operación…" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"></div>
+                </div>
+                <p id="pay-info" class="text-xs font-medium text-amber-700"></p>
+              </div>
+              <div class="flex justify-end gap-2 px-6 py-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-payment')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" id="pay-submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm disabled:opacity-50">Confirmar Cobro</button>
+              </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ASOCIAR RUTINA GENERAL O PERSONALIZADA (EXCEL) -->
+    <div id="modal-routine" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-slate-800">Asociar Rutina en Excel</h3>
+                        <p id="routine-member-subtitle" class="text-xs text-slate-500">-</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-routine')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleRoutineSave(event)" class="space-y-4">
+                <input type="hidden" id="routine-member-id">
+                
+                <!-- Selector de Tipo: General vs Personalizada -->
+                <div class="grid grid-cols-2 gap-2.5 bg-slate-100 p-1.5 rounded-2xl">
+                    <button type="button" id="btn-mode-general" onclick="setRoutineMode('general')" class="py-2 px-3 rounded-xl text-xs font-bold transition-all bg-white text-sky-700 shadow-2xs cursor-pointer">
+                        Rutina General del Gym
+                    </button>
+                    <button type="button" id="btn-mode-custom" onclick="setRoutineMode('custom')" class="py-2 px-3 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-800 cursor-pointer">
+                        Personalizada (Subir Excel)
+                    </button>
+                </div>
+
+                <!-- Bloque Modo General -->
+                <div id="routine-mode-general-box" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Seleccionar Rutina General</label>
+                        <select id="routine-general-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <!-- Se llena dinámicamente -->
+                        </select>
+                    </div>
+                    <button type="button" onclick="previewSelectedGeneralRoutine()" class="w-full py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                        <span>Previsualizar Excel de esta Rutina</span>
+                    </button>
+                </div>
+
+                <!-- Bloque Modo Personalizada -->
+                <div id="routine-mode-custom-box" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de la Rutina Personalizada</label>
+                        <input type="text" id="routine-custom-title" placeholder="Ej: Rehabilitación Rodilla + Tren Superior" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Subir Archivo Excel del Cliente (.xlsx, .xls, .csv)</label>
+                        <input type="file" id="routine-custom-file" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 bg-slate-50 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                        <p id="routine-current-file-label" class="text-[11px] text-slate-500 mt-1.5"></p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-routine')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cerrar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm">Guardar Asociación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: PREVISUALIZADOR DE EXCEL (.XLSX / PLANILLA) -->
+    <div id="modal-excel-preview" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-4xl w-full p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 id="excel-preview-title" class="font-bold text-base sm:text-lg text-slate-800">Vista Previa de Rutina</h3>
+                            <span id="excel-preview-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-sky-50 text-sky-700 border border-sky-200">General</span>
+                        </div>
+                        <p id="excel-preview-filename" class="text-xs text-slate-500 font-mono">rutina.xlsx</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadCurrentExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Descargar Excel</span>
+                    </button>
+                    <button onclick="closeModal('modal-excel-preview')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pestañas de Hojas del Excel -->
+            <div id="excel-sheet-tabs" class="flex items-center gap-2 overflow-x-auto pb-1">
+                <!-- Se llenan dinámicamente si hay varias hojas -->
+            </div>
+
+            <!-- Tabla Estilo Planilla de Cálculo -->
+            <div class="flex-1 overflow-auto border border-slate-200 rounded-2xl bg-slate-50/50">
+                <table id="excel-preview-table" class="w-full text-left border-collapse text-xs">
+                    <!-- Se llena dinámicamente con SheetJS -->
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GENÉRICO: ficha, comprobante, importación, confirmaciones -->
+    <div id="modal-generic" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50" onclick="if(event.target===this)closeModal('modal-generic')">
+        <div id="gm-box" class="bg-white rounded-3xl max-w-lg w-full shadow-xl border border-slate-100 flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 gap-3">
+                <div class="flex items-center gap-2.5 min-w-0"><div id="gm-icon" class="p-2 bg-sky-50 text-sky-600 rounded-xl flex-shrink-0"></div><h3 id="gm-title" class="font-bold text-lg text-slate-800 truncate">-</h3></div>
+                <button onclick="closeModal('modal-generic')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="gm-body" class="px-6 py-4 space-y-4 overflow-y-auto"></div>
+            <div id="gm-foot" class="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-slate-100"></div>
+        </div>
+    </div>
+
+    <!-- TOAST / NOTIFICACIÓN FLOTANTE -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center gap-3 text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <i data-lucide="check-circle" class="w-5 h-5 text-sky-400"></i>
+        <span id="toast-message">Acción realizada</span>
+    </div>
+
+    <script>
+"use strict";
+// =====================================================================
+// AresGym · lógica de la app (datos guardados en la base del artifact)
+// =====================================================================
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pYmd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const todayStr = () => ymd(new Date());
+const addDays = (s, n) => { const d = pYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const diffDays = (a, b) => Math.round((pYmd(a) - pYmd(b)) / 864e5);
+const getRelativeDate = n => addDays(todayStr(), n);
+const money = n => "$" + Math.round(Number(n) || 0).toLocaleString("es-AR");
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const firstName = n => String(n || "").trim().split(/\s+/)[0] || "";
+
+// Clases reutilizadas (mismo estilo del mockup)
+const INPUT = "w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400";
+const LABEL = "block text-xs font-semibold text-slate-600 mb-1";
+const BTN_PRI = "px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm cursor-pointer";
+const BTN_OK = "px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm cursor-pointer";
+const BTN_SEC = "px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer";
+const BTN_OUT = "px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer";
+const BTN_DANGER = "px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-sm cursor-pointer";
+const CARD = "bg-white rounded-2xl border border-slate-200/80 shadow-sm";
+const MEDIOS = ["Efectivo", "Transferencia", "Mercado Pago / QR", "Tarjeta Débito"];
+
+// ==========================================
+// ESTADO (se llena desde la base de datos)
+// ==========================================
+const DEFAULT_CFG = { nombre: "AresGym", direccion: "", telefono: "", cuit: "", matricula: 0, diasInactivo: 10 };
+let members = [], gymPlans = [], routineTemplates = [], pagos = [], descuentos = [], cfg = { ...DEFAULT_CFG };
+let DB = null, DL = null, dataState = "loading";
+let currentStatusFilter = "all", currentPreviewData = null, currentRoutineModalMode = "general", currentTab = "dashboard";
+
+const planById = id => gymPlans.find(p => p.id === id);
+const memberById = id => members.find(m => m.id === id);
+const descById = id => descuentos.find(d => d.id === id);
+const planName = m => planById(m.planId)?.name || "Sin plan";
+const activePlans = () => gymPlans.filter(p => p.activo !== false);
+const planPrice = (plan, metodo) => !plan ? 0 : (metodo && metodo !== "Efectivo" ? (plan.transferPrice ?? plan.price) : plan.price);
+
+// ==========================================
+// BASE DE DATOS
+// ==========================================
+function showToast(msg) {
+    const toast = $("toast");
+    $("toast-message").textContent = msg;
+    toast.classList.remove("translate-y-20", "opacity-0");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toast.classList.add("translate-y-20", "opacity-0"), 3500);
+}
+function dbError(e) {
+    console.error(e);
+    if (e && e.code === "invalid_argument") showToast("No tenés permiso para guardar cambios.");
+    else if (e && e.code === "quota_exceeded") showToast("Se llenó el espacio de datos.");
+    else showToast("No se pudo guardar. Revisá la conexión y probá de nuevo.");
+    throw e;
+}
+async function dbSet(path, data) { if (!DB) { showToast("Modo demo: los cambios no se guardan."); throw new Error("no db"); } try { await DB.doc(path).set(data); } catch (e) { dbError(e); } }
+async function dbUpdate(path, data) { if (!DB) { showToast("Modo demo: los cambios no se guardan."); throw new Error("no db"); } try { await DB.doc(path).update(data); } catch (e) { dbError(e); } }
+async function dbDelete(path) { if (!DB) return; try { await DB.doc(path).delete(); } catch (e) { dbError(e); } }
+
+function parseJson(s, fallback) { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } }
+function memberToDoc(m) {
+    const { id, customExcel, ...rest } = m;
+    return { ...rest, customExcelJson: customExcel ? JSON.stringify(customExcel) : "" };
+}
+
+let refreshQueued = false;
+function scheduleRefresh() { if (refreshQueued) return; refreshQueued = true; requestAnimationFrame(() => { refreshQueued = false; refreshAllViews(); }); }
+
+async function boot() {
+    const timer = setTimeout(() => { if (dataState === "loading") { dataState = "slow"; renderDataBanner(); } }, 10000);
+    const db = await window.claude?.use?.("db").catch(() => null);
+    DL = await window.claude?.use?.("downloads").catch(() => null);
+    if (!db) { clearTimeout(timer); dataState = "none"; renderDataBanner(); refreshAllViews(); return; }
+    DB = db;
+    const ready = () => { if (dataState !== "ok") { dataState = "ok"; clearTimeout(timer); renderDataBanner(); } scheduleRefresh(); };
+    const fail = e => { console.error(e); dataState = "error"; renderDataBanner(); };
+    db.collection("socios").onSnapshot(s => { members = s.docs.map(d => { const x = d.data(); return { id: d.id, ...x, customExcel: parseJson(x.customExcelJson, null) }; }); if (!s.metadata.fromCache) ready(); else scheduleRefresh(); }, fail);
+    db.collection("planes").onSnapshot(s => { gymPlans = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.days - a.days) || a.name.localeCompare(b.name)); scheduleRefresh(); }, fail);
+    db.collection("rutinas").onSnapshot(s => { routineTemplates = s.docs.map(d => { const x = d.data(); return { id: d.id, ...x, sheets: parseJson(x.sheetsJson, {}) }; }); scheduleRefresh(); }, fail);
+    db.collection("pagos").onSnapshot(s => { pagos = s.docs.map(d => ({ id: d.id, ...d.data() })); scheduleRefresh(); }, fail);
+    db.collection("descuentos").onSnapshot(s => { descuentos = s.docs.map(d => ({ id: d.id, ...d.data() })); scheduleRefresh(); }, fail);
+    db.doc("config/general").onSnapshot(s => { cfg = { ...DEFAULT_CFG, ...(s.exists ? s.data() : {}) }; scheduleRefresh(); }, fail);
+}
+function renderDataBanner() {
+    const el = $("data-banner"); if (!el) return;
+    const msg = { slow: "Todavía no se pudo conectar con los datos. Si sigue así, revisá la conexión a internet.", none: "Estás viendo la página fuera de claude.ai: los datos no se cargan ni se guardan. Abrila desde su enlace.", error: "Se cortó la conexión con los datos. Recargá la página." }[dataState];
+    el.innerHTML = msg ? `<div class="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-2xl px-4 py-3">${esc(msg)}</div>` : "";
+}
+
+// ==========================================
+// LÓGICA DE ESTADOS Y FECHAS
+// ==========================================
+function normalizeText(str) { return String(str || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
+function getMemberStatus(m) {
+    const inact = Number(cfg.diasInactivo) || 10;
+    if (m.baja) return { code: "baja", label: "Dado de baja", shortLabel: "Baja", days: 0, badgeClass: "bg-slate-100 text-slate-500 border-slate-200", dotClass: "bg-slate-400" };
+    if (!m.dueDate) return { code: "expired", label: "Sin pagos registrados", shortLabel: "Sin pagos", days: 0, badgeClass: "bg-rose-50 text-rose-700 border-rose-200", dotClass: "bg-rose-500" };
+    const d = diffDays(m.dueDate, todayStr());
+    if (d < -inact) return { code: "inactive", label: `No pagó más (${-d}d)`, shortLabel: `Inactivo (${-d}d)`, days: d, badgeClass: "bg-slate-200/80 text-slate-700 border-slate-300", dotClass: "bg-slate-600" };
+    if (d < 0) return { code: "expired", label: `Vencida hace ${-d} día(s)`, shortLabel: `Vencida (${-d}d)`, days: d, badgeClass: "bg-rose-50 text-rose-700 border-rose-200", dotClass: "bg-rose-500" };
+    if (d <= 5) return { code: "warning", label: d === 0 ? "Vence hoy" : `Vence en ${d} día(s)`, shortLabel: d === 0 ? "Hoy" : `En ${d}d`, days: d, badgeClass: "bg-amber-50 text-amber-700 border-amber-200", dotClass: "bg-amber-500" };
+    return { code: "ok", label: "Al día (Bien)", shortLabel: "Al día", days: d, badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200", dotClass: "bg-emerald-500" };
+}
+function aptoStatus(m) {
+    if (!m.aptoVence) return { code: "none", label: "Sin apto cargado", cls: "bg-amber-50 text-amber-700 border-amber-200" };
+    const d = diffDays(m.aptoVence, todayStr());
+    if (d < 0) return { code: "bad", label: "Apto vencido", cls: "bg-rose-50 text-rose-700 border-rose-200" };
+    if (d <= 15) return { code: "soon", label: `Apto vence ${formatDateES(m.aptoVence)}`, cls: "bg-amber-50 text-amber-700 border-amber-200" };
+    return { code: "ok", label: `Apto ok hasta ${formatDateES(m.aptoVence)}`, cls: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+}
+function formatDateES(dateStr) { if (!dateStr) return "—"; const [y, m, d] = dateStr.slice(0, 10).split("-"); return `${d}/${m}/${y}`; }
+const badge = (cls, text, dot) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${cls}">${dot ? `<span class="w-1.5 h-1.5 rounded-full ${dot}"></span>` : ""}${esc(text)}</span>`;
+
+function waNumber(phone) { let d = String(phone || "").replace(/\D/g, ""); if (!d) return ""; if (d.startsWith("0")) d = d.slice(1); return d.startsWith("54") ? d : `549${d}`; }
+function waUrl(member, text) { const n = waNumber(member.phone); return n ? `https://wa.me/${n}${text ? "?text=" + encodeURIComponent(text) : ""}` : ""; }
+function getWhatsAppFollowUpUrl(member) {
+    return waUrl(member, `Hola ${firstName(member.name)}, ¿cómo estás? Te escribimos de ${cfg.nombre} 😊 Notamos que hace un tiempito venció tu cuota y queríamos saber si pasó algo o si necesitás una mano para retomar el entrenamiento. ¡Cuando quieras te esperamos!`);
+}
+function reminderText(m) {
+    const st = getMemberStatus(m);
+    return `Hola ${firstName(m.name)}, te escribimos de ${cfg.nombre} para recordarte que tu cuota del plan "${planName(m)}" ${st.days < 0 || !m.dueDate ? "venció" : "vence"} el ${formatDateES(m.dueDate)}${m.deuda > 0 ? ` y quedó un saldo de ${money(m.deuda)}` : ""}. ¡Te esperamos para seguir entrenando!`;
+}
+function gmailUrl(m) {
+    if (!m.email) return "";
+    const su = encodeURIComponent(`${cfg.nombre} - Recordatorio de vencimiento de cuota`);
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(m.email)}&su=${su}&body=${encodeURIComponent(reminderText(m) + "\n\nSaludos,\nEquipo " + cfg.nombre)}`;
+}
+
+// ==========================================
+// NAVEGACIÓN ENTRE PESTAÑAS
+// ==========================================
+const TABS = ["dashboard", "members", "reports", "routines", "checkin", "settings"];
+function switchTab(tabName) {
+    currentTab = tabName;
+    TABS.forEach(view => {
+        $(`view-${view}`).classList.add("hidden");
+        const btn = $(`nav-${view}`);
+        btn.classList.remove("bg-sky-50", "text-sky-600");
+        btn.classList.add("text-slate-600", "hover:bg-slate-50");
+    });
+    $(`view-${tabName}`).classList.remove("hidden");
+    const activeBtn = $(`nav-${tabName}`);
+    activeBtn.classList.add("bg-sky-50", "text-sky-600");
+    activeBtn.classList.remove("text-slate-600", "hover:bg-slate-50");
+    const titles = { dashboard: "Resumen General", members: "Socios y Control de Cuotas", reports: "Caja y Reportes", routines: "Rutinas Asociadas (Excel)", checkin: "Control de Acceso en Recepción", settings: "Planes, Tarifas y Configuración" };
+    $("page-title").textContent = titles[tabName];
+    if (tabName === "reports") renderReports();
+}
+
+// ==========================================
+// DASHBOARD
+// ==========================================
+function renderDashboard() {
+    const act = members.filter(m => !m.baja);
+    const lists = { warning: [], expired: [], inactive: [] }; let ok = 0;
+    act.forEach(m => { const st = getMemberStatus(m); if (st.code === "ok") ok++; else lists[st.code]?.push([m, st]); });
+    lists.expired.sort((a, b) => a[1].days - b[1].days); lists.warning.sort((a, b) => a[1].days - b[1].days);
+    $("dashboard-expired-list").innerHTML = lists.expired.map(([m, st]) => createAlertRowHTML(m, st, "expired")).join("") || `<p class="text-xs text-slate-400 py-6 text-center">¡Excelente! No hay cuotas vencidas recientes.</p>`;
+    $("dashboard-warning-list").innerHTML = lists.warning.map(([m, st]) => createAlertRowHTML(m, st, "warning")).join("") || `<p class="text-xs text-slate-400 py-6 text-center">No hay socios próximos a vencer en los siguientes 5 días.</p>`;
+    $("dashboard-inactive-list").innerHTML = lists.inactive.map(([m, st]) => createInactiveRowHTML(m, st)).join("") || `<p class="text-xs text-slate-400 py-6 text-center">No hay socios inactivos.</p>`;
+    const mes = todayStr().slice(0, 7);
+    const revenue = pagos.filter(p => !p.anulado && (p.fecha || "").slice(0, 7) === mes).reduce((a, p) => a + (Number(p.pagado) || 0), 0);
+    const hoy = pagos.filter(p => !p.anulado && (p.fecha || "").slice(0, 10) === todayStr()).reduce((a, p) => a + (Number(p.pagado) || 0), 0);
+    $("kpi-ok").textContent = ok; $("kpi-warning").textContent = lists.warning.length; $("kpi-expired").textContent = lists.expired.length;
+    $("kpi-revenue").textContent = money(revenue); $("kpi-revenue-sub").textContent = `Hoy: ${money(hoy)}`;
+    $("badge-expired-count").textContent = lists.expired.length; $("badge-warning-count").textContent = lists.warning.length; $("badge-inactive-count").textContent = lists.inactive.length;
+    if (!members.length && dataState === "ok") $("dashboard-expired-list").innerHTML = `<p class="text-sm text-slate-500 py-6 text-center">Todavía no hay socios. Cargalos con <b>Nuevo Socio</b> o importá tu planilla desde <button class="text-sky-600 font-semibold underline" onclick="switchTab('settings')">Planes y Config.</button></p>`;
+}
+function createAlertRowHTML(member, status, type) {
+    const mailStatusHTML = member.mailSent
+        ? `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600"><i data-lucide="check" class="w-3 h-3"></i> Aviso enviado</span>`
+        : `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400"><i data-lucide="clock" class="w-3 h-3"></i> Aviso pendiente</span>`;
+    const g = gmailUrl(member), w = waUrl(member, reminderText(member));
+    return `<div class="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-slate-50 transition-all">
+        <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap"><button class="font-semibold text-sm text-slate-800 hover:text-sky-600 text-left" onclick="openMemberDetail('${esc(member.id)}')">${esc(member.name)}</button>${mailStatusHTML}</div>
+            <p class="text-xs text-slate-500 truncate">${esc(planName(member))} • <span class="${type === "expired" ? "text-rose-600" : "text-amber-600"} font-medium">${esc(status.label)}</span>${member.deuda > 0 ? ` • debe ${money(member.deuda)}` : ""}</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+            ${g ? `<a href="${g}" target="_blank" rel="noopener" onclick="markMailSent('${esc(member.id)}')" class="p-2 rounded-xl text-sky-600 hover:bg-sky-50" title="Enviar aviso por Gmail"><i data-lucide="mail" class="w-4 h-4"></i></a>` : ""}
+            ${w ? `<a href="${w}" target="_blank" rel="noopener" onclick="markMailSent('${esc(member.id)}')" class="p-2 rounded-xl text-emerald-600 hover:bg-emerald-50" title="Enviar aviso por WhatsApp"><i data-lucide="message-circle" class="w-4 h-4"></i></a>` : ""}
+            <button onclick="openPaymentModal('${esc(member.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer">Cobrar</button>
+        </div></div>`;
+}
+function createInactiveRowHTML(member, status) {
+    const w = getWhatsAppFollowUpUrl(member);
+    return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl hover:bg-slate-50 transition-all">
+        <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap"><button class="font-semibold text-sm text-slate-800 hover:text-sky-600" onclick="openMemberDetail('${esc(member.id)}')">${esc(member.name)}</button><span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">${esc(planName(member))}</span></div>
+            <p class="text-xs text-slate-500">Último vencimiento: <span class="font-medium">${formatDateES(member.dueDate)}</span> (${esc(status.label)}) • Tel: ${esc(member.phone || "—")}</p>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            ${w ? `<a href="${w}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>Preguntar por WhatsApp</span></a>` : ""}
+            <button onclick="openPaymentModal('${esc(member.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white cursor-pointer">Renovar</button>
+            <button onclick="openBaja('${esc(member.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer">Dar de baja</button>
+        </div></div>`;
+}
+async function markMailSent(memberId) { const m = memberById(memberId); if (m && !m.mailSent) { try { await dbUpdate("socios/" + memberId, { mailSent: true }); } catch { } } }
+
+// Avisos del día (reemplaza la simulación de envío automático)
+function runAutoGmailBatch() {
+    const due = members.filter(m => !m.baja).map(m => [m, getMemberStatus(m)]).filter(([, st]) => st.code === "warning" || st.code === "expired").sort((a, b) => a[1].days - b[1].days);
+    const rows = due.map(([m, st]) => {
+        const g = gmailUrl(m), w = waUrl(m, reminderText(m));
+        return `<div class="flex items-center justify-between gap-3 py-3">
+            <div class="min-w-0"><p class="font-semibold text-sm text-slate-800">${esc(m.name)} ${m.mailSent ? `<span class="text-[11px] text-emerald-600 font-medium">• avisado</span>` : ""}</p><p class="text-xs text-slate-500">${esc(st.label)} • ${esc(m.email || "sin email")} • ${esc(m.phone || "sin teléfono")}</p></div>
+            <div class="flex gap-1.5 flex-shrink-0">${g ? `<a class="${BTN_OUT}" href="${g}" target="_blank" rel="noopener" onclick="markMailSent('${esc(m.id)}')">Gmail</a>` : ""}${w ? `<a class="${BTN_OUT}" href="${w}" target="_blank" rel="noopener" onclick="markMailSent('${esc(m.id)}')">WhatsApp</a>` : ""}</div></div>`;
+    }).join("");
+    openGeneric("Avisos de vencimiento de hoy", "mail-check", `<p class="text-xs text-slate-500">Cada botón abre Gmail o WhatsApp con el mensaje ya escrito; el envío lo confirmás vos. El envío automático diario necesita un servidor y queda para cuando se pase a producción.</p><div class="divide-y divide-slate-100">${rows || `<p class="text-sm text-slate-400 py-6 text-center">No hay socios por vencer ni vencidos para avisar hoy.</p>`}</div>`, `<button class="${BTN_PRI}" onclick="closeModal('modal-generic')">Listo</button>`);
+}
+
+// ==========================================
+// SOCIOS: TABLA Y FILTROS
+// ==========================================
+function clearSearch() { const i = $("search-input"); i.value = ""; i.focus(); renderMembersTable(); }
+function setStatusFilter(status) {
+    currentStatusFilter = status;
+    document.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.classList.remove("bg-sky-500", "text-white", "shadow-sm"); btn.classList.add("bg-slate-100", "text-slate-700", "hover:bg-slate-200/80");
+        const b = btn.querySelector("span:last-child"); if (b) { b.classList.remove("bg-white/20", "text-white"); b.classList.add("bg-white", "text-slate-600"); }
+    });
+    const p = $(`filter-${status}`);
+    p.classList.remove("bg-slate-100", "text-slate-700", "hover:bg-slate-200/80"); p.classList.add("bg-sky-500", "text-white", "shadow-sm");
+    const b = p.querySelector("span:last-child"); if (b) { b.classList.remove("bg-white", "text-slate-600"); b.classList.add("bg-white/20", "text-white"); }
+    renderMembersTable();
+}
+function filteredMembers() {
+    const q = normalizeText($("search-input").value); const qd = q.replace(/\s+/g, ""); const plan = $("plan-filter").value;
+    return members.filter(m => {
+        const st = getMemberStatus(m);
+        const okStatus = currentStatusFilter === "all" ? st.code !== "baja" : st.code === currentStatusFilter;
+        const okPlan = plan === "all" || m.planId === plan;
+        const okQ = !q || normalizeText(m.name).includes(q) || normalizeText(m.dni).includes(q) || String(m.phone || "").replace(/\s+/g, "").includes(qd) || String(m.numero) === q;
+        return okStatus && okPlan && okQ;
+    }).sort((a, b) => normalizeText(a.name).localeCompare(normalizeText(b.name)));
+}
+function renderMembersTable() {
+    const raw = $("search-input").value; $("clear-search-btn").classList.toggle("hidden", !raw.trim());
+    const counts = { all: 0, ok: 0, warning: 0, expired: 0, inactive: 0, baja: 0 };
+    members.forEach(m => { const c = getMemberStatus(m).code; counts[c]++; if (c !== "baja") counts.all++; });
+    Object.keys(counts).forEach(k => { const el = $(`count-filter-${k}`); if (el) el.textContent = counts[k]; });
+    const list = filteredMembers(); const tbody = $("members-table-body");
+    if (!list.length) { tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-sm text-slate-400">${members.length ? "No se encontraron socios con los filtros seleccionados." : "Todavía no hay socios cargados."}</td></tr>`; return; }
+    tbody.innerHTML = list.map(m => {
+        const st = getMemberStatus(m); const ap = aptoStatus(m); const showWa = st.code === "expired" || st.code === "inactive"; const w = getWhatsAppFollowUpUrl(m);
+        return `<tr class="hover:bg-slate-50/70 transition-colors">
+            <td class="py-3.5 px-5"><button onclick="openMemberDetail('${esc(m.id)}')" class="font-semibold text-slate-800 hover:text-sky-600 text-left">${esc(m.name)}</button>${m.ejemplo ? ` <span class="text-[10px] text-slate-400">(ejemplo)</span>` : ""}<div class="text-xs text-slate-500">DNI: ${esc(m.dni)} • Tel: ${esc(m.phone || "—")}</div>${ap.code === "bad" || ap.code === "none" ? `<div class="mt-1">${badge(ap.cls, ap.label)}</div>` : ""}</td>
+            <td class="py-3.5 px-5"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">${esc(planName(m))}</span></td>
+            <td class="py-3.5 px-5">${badge(st.badgeClass, st.label, st.dotClass)}${m.deuda > 0 ? `<div class="text-xs text-rose-600 font-semibold mt-1">Saldo: ${money(m.deuda)}</div>` : ""}</td>
+            <td class="py-3.5 px-5 text-slate-600 tabular-nums">${formatDateES(m.dueDate)}</td>
+            <td class="py-3.5 px-5"><div class="flex items-center gap-1.5">
+                <button onclick="previewMemberExcel('${esc(m.id)}')" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 max-w-[200px]" title="Previsualizar planilla Excel"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 flex-shrink-0"></i><span class="truncate">${esc(m.routineTitle || "Sin rutina")}</span></button>
+                <button onclick="openRoutineModal('${esc(m.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50" title="Cambiar rutina"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button></div></td>
+            <td class="py-3.5 px-5"><div class="flex items-center justify-end gap-1.5">
+                ${showWa && w ? `<a href="${w}" target="_blank" rel="noopener" class="p-2 rounded-xl text-emerald-600 hover:bg-emerald-50" title="WhatsApp de seguimiento"><i data-lucide="message-circle" class="w-4 h-4"></i></a>` : ""}
+                ${st.code === "baja" ? `<button onclick="reactivarSocio('${esc(m.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer">Reactivar</button>`
+                : `<button onclick="openPaymentModal('${esc(m.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white whitespace-nowrap cursor-pointer">Registrar Pago</button>`}
+                <button onclick="openMemberDetail('${esc(m.id)}')" class="p-2 rounded-xl text-slate-400 hover:text-sky-600 hover:bg-sky-50" title="Ver ficha"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div></td></tr>`;
+    }).join("");
+}
+
+// ==========================================
+// FICHA DEL SOCIO (ALTA, EDICIÓN, DETALLE, BAJA)
+// ==========================================
+function openNewMember() { fillMemberForm(null); openModal("modal-new-member"); }
+function editMember(id) { closeModal("modal-generic"); fillMemberForm(memberById(id)); openModal("modal-new-member"); }
+function fillMemberForm(m) {
+    const f = $("member-form"); f.reset();
+    $("member-form-title").textContent = m ? "Editar Socio" : "Alta de Nuevo Socio";
+    $("member-form-submit").textContent = m ? "Guardar Cambios" : "Guardar Socio";
+    $("member-form-pay-row").classList.toggle("hidden", !!m);
+    $("member-form-error").textContent = "";
+    $("new-id").value = m?.id || "";
+    const set = (id, v) => { $(id).value = v ?? ""; };
+    set("new-name", m?.name); set("new-dni", m?.dni); set("new-phone", m?.phone); set("new-email", m?.email);
+    set("new-birth", m?.nacimiento); set("new-address", m?.direccion); set("new-emergency", m?.emergencia); set("new-apto", m?.aptoVence);
+    set("new-origin", m?.origen); set("new-notes", m?.observaciones); set("new-alta", m?.alta || todayStr());
+    syncDynamicSelects();
+    if (m) { set("new-plan", m.planId); set("new-discount", m.descuentoId || ""); set("new-routine-type", m.routineTemplateId || routineTemplates[0]?.id || ""); }
+    $("new-paid-now").checked = true;
+}
+function updateNewMemberPricePreview() { }
+async function handleNewMember(e) {
+    e.preventDefault();
+    const id = $("new-id").value; const editing = !!id;
+    const v = k => $(k).value.trim();
+    const data = { name: v("new-name"), dni: v("new-dni").replace(/\D/g, ""), phone: v("new-phone"), email: v("new-email"), nacimiento: v("new-birth"), direccion: v("new-address"), emergencia: v("new-emergency"), aptoVence: v("new-apto"), origen: v("new-origin"), observaciones: v("new-notes"), alta: v("new-alta") || todayStr(), planId: v("new-plan"), descuentoId: v("new-discount") };
+    const dup = members.find(m => m.dni && m.dni === data.dni && m.id !== id);
+    const err = !data.name ? "Completá nombre y apellido." : !data.dni ? "Completá el DNI." : dup ? `Ya existe un socio con DNI ${data.dni}: ${dup.name}.` : "";
+    if (err) { $("member-form-error").textContent = err; return; }
+    const tplId = v("new-routine-type"); const tpl = routineTemplates.find(r => r.id === tplId);
+    const fileInput = $("new-custom-excel"); let custom = null;
+    if (fileInput.files && fileInput.files[0]) { try { custom = await parseExcelFile(fileInput.files[0]); } catch { $("member-form-error").textContent = "No se pudo leer el archivo Excel adjunto."; return; } }
+    const btn = $("member-form-submit"); btn.disabled = true;
+    try {
+        if (editing) {
+            const prev = memberById(id); const upd = { ...data };
+            if (custom) { upd.routineType = "custom"; upd.routineTemplateId = null; upd.routineTitle = `Personalizada - ${data.name}`; upd.customExcelJson = JSON.stringify(custom); }
+            else if (prev.routineType !== "custom" && tpl) { upd.routineTemplateId = tpl.id; upd.routineTitle = tpl.title; }
+            await dbUpdate("socios/" + id, upd);
+            closeModal("modal-new-member"); showToast("Cambios guardados"); openMemberDetail(id);
+        } else {
+            const nid = newId("s"); const numero = Math.max(0, ...members.map(m => Number(m.numero) || 0)) + 1;
+            const m = { ...data, numero, dueDate: null, deuda: 0, baja: null, motivoBaja: "", mailSent: false, routineType: custom ? "custom" : "general", routineTemplateId: custom ? null : (tpl?.id || null), routineTitle: custom ? `Personalizada - ${data.name}` : (tpl?.title || ""), customExcel: custom };
+            await dbSet("socios/" + nid, memberToDoc(m));
+            members = [...members.filter(x => x.id !== nid), { id: nid, ...m }];
+            closeModal("modal-new-member"); showToast(`Socio ${data.name} registrado`);
+            if ($("new-paid-now").checked) openPaymentModal(nid);
+        }
+    } catch { } finally { btn.disabled = false; }
+}
+function openMemberDetail(id) {
+    const m = memberById(id); if (!m) return;
+    const st = getMemberStatus(m); const ap = aptoStatus(m); const dsc = descById(m.descuentoId);
+    const ps = pagos.filter(p => p.socioId === id).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+    const info = [["DNI", m.dni], ["Teléfono", m.phone], ["Email", m.email], ["Nacimiento", m.nacimiento && formatDateES(m.nacimiento)], ["Dirección", m.direccion], ["Contacto de emergencia", m.emergencia], ["Alta", formatDateES(m.alta)], ["Cómo nos conoció", m.origen], ["Descuento", dsc ? `${dsc.name} (${dsc.tipo === "monto" ? money(dsc.valor) : dsc.valor + "%"})` : ""], ["Rutina", m.routineTitle], ["Observaciones", m.observaciones]].filter(([, v]) => v && v !== "—");
+    const w = waUrl(m, "");
+    const body = `
+      <div class="flex flex-wrap gap-2">${badge(st.badgeClass, st.label, st.dotClass)}${badge(ap.cls, ap.label)}${m.deuda > 0 ? badge("bg-rose-50 text-rose-700 border-rose-200", "Saldo " + money(m.deuda)) : ""}</div>
+      ${m.baja ? `<p class="text-xs text-slate-500">Baja el ${formatDateES(m.baja)}${m.motivoBaja ? " • " + esc(m.motivoBaja) : ""}</p>` : ""}
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60"><p class="text-xs text-slate-500">Plan</p><p class="font-semibold text-slate-800">${esc(planName(m))}</p></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60"><p class="text-xs text-slate-500">Vence</p><p class="font-semibold text-slate-800">${formatDateES(m.dueDate)}</p></div>
+      </div>
+      <dl class="text-sm divide-y divide-slate-100">${info.map(([k, v]) => `<div class="flex justify-between gap-4 py-2"><dt class="text-slate-500">${k}</dt><dd class="text-slate-800 text-right">${esc(v)}</dd></div>`).join("")}</dl>
+      <div>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Historial de pagos</p>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full text-left text-xs"><thead class="bg-slate-50 text-slate-500 uppercase"><tr><th class="py-2 px-3">Fecha</th><th class="py-2 px-3">Período</th><th class="py-2 px-3">Medio</th><th class="py-2 px-3 text-right">Pagó</th><th class="py-2 px-3"></th></tr></thead><tbody class="divide-y divide-slate-100">
+        ${ps.map(p => `<tr class="${p.anulado ? "line-through text-slate-400" : ""}"><td class="py-2 px-3 whitespace-nowrap">${formatDateES(p.fecha)}</td><td class="py-2 px-3 whitespace-nowrap">${formatDateES(p.desde).slice(0, 5)} al ${formatDateES(p.hasta).slice(0, 5)}</td><td class="py-2 px-3">${esc(p.medio)}</td><td class="py-2 px-3 text-right font-semibold">${money(p.pagado)}</td><td class="py-2 px-3 text-right whitespace-nowrap no-underline"><button class="text-sky-600 font-semibold hover:underline" onclick="openReceipt('${esc(p.id)}')">Comprobante</button>${!p.anulado ? ` · <button class="text-rose-500 hover:underline" onclick="openAnular('${esc(p.id)}')">Anular</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="py-4 text-center text-slate-400">Sin pagos registrados.</td></tr>`}
+        </tbody></table></div>
+      </div>`;
+    const foot = `${w ? `<a class="${BTN_OUT}" href="${w}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+      ${m.baja ? `<button class="${BTN_OUT}" onclick="reactivarSocio('${esc(id)}')">Reactivar</button>` : `<button class="${BTN_OUT} text-rose-600" onclick="openBaja('${esc(id)}')">Dar de baja</button>`}
+      <span class="flex-1"></span><button class="${BTN_OUT}" onclick="editMember('${esc(id)}')">Editar</button>
+      ${!m.baja ? `<button class="${BTN_OK}" onclick="closeModal('modal-generic');openPaymentModal('${esc(id)}')">Cobrar</button>` : ""}`;
+    openGeneric(`${m.name}${m.numero ? " · #" + m.numero : ""}`, "user", body, foot, "max-w-2xl");
+}
+function openBaja(id) {
+    const m = memberById(id); if (!m) return;
+    openGeneric("Dar de baja", "user-minus", `<p class="text-sm text-slate-600">${esc(m.name)} deja de figurar entre los socios activos. No se borra nada: su historial queda guardado y lo podés reactivar cuando vuelva.</p>
+      <div><label class="${LABEL}">Motivo</label><select id="baja-motivo" class="${INPUT}">${["Se mudó", "Precio", "Horarios", "Lesión o salud", "Se cambió de gimnasio", "Dejó de venir sin avisar", "Otro"].map(x => `<option>${x}</option>`).join("")}</select></div>`,
+        `<button class="${BTN_SEC}" onclick="closeModal('modal-generic')">Cancelar</button><button class="${BTN_DANGER}" onclick="confirmBaja('${esc(id)}')">Dar de baja</button>`);
+}
+async function confirmBaja(id) { try { await dbUpdate("socios/" + id, { baja: todayStr(), motivoBaja: $("baja-motivo").value }); closeModal("modal-generic"); showToast("Socio dado de baja"); } catch { } }
+async function reactivarSocio(id) { try { await dbUpdate("socios/" + id, { baja: null, motivoBaja: "", reingreso: true }); closeModal("modal-generic"); showToast("Socio reactivado. Al cobrar se sugiere la matrícula."); } catch { } }
+
+// ==========================================
+// COBROS
+// ==========================================
+let payState = null;
+function openPaymentModal(memberId) {
+    const m = memberById(memberId); if (!m) return;
+    if (!activePlans().length) { showToast("Primero cargá al menos un plan en Planes y Config."); switchTab("settings"); return; }
+    const st = getMemberStatus(m);
+    const tienePagos = pagos.some(p => p.socioId === m.id && !p.anulado);
+    payState = { id: m.id, deudaAnt: Number(m.deuda) || 0, touched: false };
+    $("pay-member-id").value = m.id;
+    $("pay-member-name").textContent = m.name;
+    $("pay-member-status").innerHTML = `${badge(st.badgeClass, st.label, st.dotClass)} <span class="text-slate-500">Vencía: ${formatDateES(m.dueDate)}</span>`;
+    syncDynamicSelects();
+    $("pay-plan").value = planById(m.planId)?.activo !== false && planById(m.planId) ? m.planId : activePlans()[0].id;
+    $("pay-method").value = "Efectivo";
+    $("pay-discount").value = m.descuentoId || "";
+    $("pay-enroll").checked = Number(cfg.matricula) > 0 && (!tienePagos || !!m.reingreso);
+    $("pay-enroll-label").textContent = `Cobrar matrícula (${money(cfg.matricula)})`;
+    $("pay-enroll-row").classList.toggle("hidden", !(Number(cfg.matricula) > 0));
+    $("pay-note").value = "";
+    $("pay-from").value = proposeFrom(m);
+    recalcPayment(true);
+    $("pay-submit").disabled = false;
+    openModal("modal-payment");
+}
+function proposeFrom(m) {
+    const t = todayStr(); const inact = Number(cfg.diasInactivo) || 10;
+    return m.dueDate && !m.baja && diffDays(m.dueDate, t) >= -inact ? m.dueDate : t;
+}
+function updatePaymentAmountByMethod() { recalcPayment(false); }
+function recalcPayment(resetDates) {
+    if (!payState) return;
+    const plan = planById($("pay-plan").value); if (!plan) return;
+    if (resetDates || !$("pay-to").value) $("pay-to").value = addDays($("pay-from").value || todayStr(), Number(plan.days) || 30);
+    const metodo = $("pay-method").value; const precio = planPrice(plan, metodo);
+    const d = descById($("pay-discount").value); const desc = !d ? 0 : d.tipo === "monto" ? Math.min(precio, Number(d.valor) || 0) : Math.round(precio * (Number(d.valor) || 0) / 100);
+    const mat = $("pay-enroll").checked ? Number(cfg.matricula) || 0 : 0;
+    const total = precio - desc + mat + payState.deudaAnt;
+    payState.calc = { plan, precio, desc, descNombre: d?.name || "", mat, total, metodo };
+    const line = (k, v, cls = "") => `<div class="flex justify-between ${cls}"><span>${k}</span><span class="tabular-nums">${v}</span></div>`;
+    $("pay-breakdown").innerHTML = line(`${esc(plan.name)} (${metodo === "Efectivo" ? "efectivo" : "transf./otros"})`, money(precio)) + (desc ? line(`Descuento ${esc(d.name)}`, "−" + money(desc)) : "") + (mat ? line("Matrícula", money(mat)) : "") + (payState.deudaAnt ? line("Saldo anterior", money(payState.deudaAnt)) : "") + line("Total", money(total), "font-bold text-base text-slate-800 border-t border-slate-200 pt-1.5 mt-1.5");
+    if (!payState.touched) $("pay-amount").value = total;
+    const pagado = Number($("pay-amount").value) || 0;
+    $("pay-info").textContent = pagado < total ? `Queda un saldo de ${money(total - pagado)} en la ficha del socio.` : pagado > total ? `Paga ${money(pagado - total)} de más.` : "";
+}
+async function handlePaymentSubmit(e) {
+    e.preventDefault(); if (!payState?.calc) return;
+    const m = memberById(payState.id); const c = payState.calc; const btn = $("pay-submit");
+    const desde = $("pay-from").value, hasta = $("pay-to").value;
+    if (!desde || !hasta || hasta <= desde) { $("pay-info").textContent = "Revisá las fechas: el vencimiento tiene que ser posterior al inicio."; return; }
+    btn.disabled = true;
+    const pagado = Math.max(0, Number($("pay-amount").value) || 0);
+    const now = new Date(); const id = newId("p");
+    const numero = Math.max(0, ...pagos.map(p => Number(p.numero) || 0)) + 1;
+    const pago = { numero, socioId: m.id, socioNombre: m.name, socioDni: m.dni || "", planId: c.plan.id, planNombre: c.plan.name, desde, hasta, precioLista: c.precio, descuento: c.desc, descuentoNombre: c.descNombre, matricula: c.mat, deudaAnterior: payState.deudaAnt, total: c.total, pagado, medio: c.metodo, nota: $("pay-note").value.trim(), fecha: `${ymd(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`, dueDateAnterior: m.dueDate || null, anulado: false };
+    try {
+        await dbSet("pagos/" + id, pago);
+        await dbUpdate("socios/" + m.id, { dueDate: hasta, deuda: Math.max(0, c.total - pagado), planId: c.plan.id, mailSent: false, reingreso: null });
+        pagos = [...pagos.filter(p => p.id !== id), { id, ...pago }];
+        closeModal("modal-payment"); showToast(`Pago de ${money(pagado)} registrado para ${m.name}`);
+        openReceipt(id);
+    } catch { btn.disabled = false; }
+}
+function openAnular(pagoId) {
+    const p = pagos.find(x => x.id === pagoId); if (!p) return;
+    const ultimo = pagos.filter(x => x.socioId === p.socioId && !x.anulado).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0];
+    const esUltimo = ultimo?.id === p.id;
+    openGeneric("Anular cobro", "ban", `<p class="text-sm text-slate-600">El comprobante N° ${esc(p.numero)} de ${esc(p.socioNombre)} por ${money(p.pagado)} queda anulado y deja de sumar en la caja. No se borra.</p>
+      <p class="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3">${esUltimo ? `Como es su último pago, el vencimiento vuelve al ${formatDateES(p.dueDateAnterior)} y el saldo a ${money(p.deudaAnterior)}.` : "No es su último pago: revisá a mano el vencimiento del socio después de anular."}</p>
+      <div><label class="${LABEL}">Motivo</label><input id="anular-motivo" class="${INPUT}" placeholder="Cargado por error, monto equivocado..."></div>`,
+        `<button class="${BTN_SEC}" onclick="openMemberDetail('${esc(p.socioId)}')">Volver</button><button class="${BTN_DANGER}" onclick="confirmAnular('${esc(p.id)}', ${esUltimo})">Anular cobro</button>`);
+}
+async function confirmAnular(pagoId, esUltimo) {
+    const p = pagos.find(x => x.id === pagoId); if (!p) return;
+    try {
+        await dbUpdate("pagos/" + pagoId, { anulado: true, motivoAnulacion: $("anular-motivo").value.trim() || "Sin motivo", anuladoEl: todayStr() });
+        if (esUltimo) await dbUpdate("socios/" + p.socioId, { dueDate: p.dueDateAnterior || null, deuda: Number(p.deudaAnterior) || 0 });
+        showToast("Cobro anulado"); closeModal("modal-generic");
+    } catch { }
+}
+
+// ---- Comprobante ----
+const nroComp = n => "0001-" + String(n).padStart(8, "0");
+function receiptLines(p) {
+    const l = [[`${p.planNombre} (${formatDateES(p.desde)} al ${formatDateES(p.hasta)})`, p.precioLista]];
+    if (p.descuento) l.push([`Descuento ${p.descuentoNombre}`, -p.descuento]);
+    if (p.matricula) l.push(["Matrícula", p.matricula]);
+    if (p.deudaAnterior) l.push(["Saldo anterior", p.deudaAnterior]);
+    return l;
+}
+function receiptText(p) {
+    return [`${cfg.nombre} · Comprobante ${nroComp(p.numero)}`, `Fecha: ${formatDateES(p.fecha)} ${p.fecha.slice(11, 16)}`, `Socio: ${p.socioNombre}${p.socioDni ? " (DNI " + p.socioDni + ")" : ""}`, `${p.planNombre}: ${formatDateES(p.desde)} al ${formatDateES(p.hasta)}`, `Total: ${money(p.total)} · Pagó: ${money(p.pagado)} (${p.medio})`, p.total - p.pagado > 0 ? `Saldo pendiente: ${money(p.total - p.pagado)}` : "", `Próximo vencimiento: ${formatDateES(p.hasta)}`].filter(Boolean).join("\n");
+}
+function openReceipt(pagoId) {
+    const p = pagos.find(x => x.id === pagoId); if (!p) return;
+    const m = memberById(p.socioId) || {}; const w = waUrl(m, receiptText(p));
+    const sub = [cfg.direccion, cfg.telefono, cfg.cuit ? "CUIT " + cfg.cuit : ""].filter(Boolean).join(" • ");
+    const body = `<div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 space-y-3 text-sm">
+        <div class="flex justify-between gap-3"><div><p class="font-bold text-slate-800">${esc(cfg.nombre)}</p><p class="text-xs text-slate-500">${esc(sub)}</p></div><div class="text-right text-xs"><p class="text-slate-500">Comprobante</p><p class="font-bold text-slate-800">${nroComp(p.numero)}</p></div></div>
+        <p class="text-xs text-slate-600">${formatDateES(p.fecha)} ${esc(p.fecha.slice(11, 16))} • ${esc(p.socioNombre)}${p.socioDni ? " • DNI " + esc(p.socioDni) : ""}</p>
+        <div class="space-y-1">${receiptLines(p).map(([k, v]) => `<div class="flex justify-between gap-3"><span>${esc(k)}</span><span class="tabular-nums">${v < 0 ? "−" + money(-v) : money(v)}</span></div>`).join("")}
+        <div class="flex justify-between font-bold text-base border-t border-slate-200 pt-1.5"><span>Total</span><span>${money(p.total)}</span></div>
+        <div class="flex justify-between"><span>Pagó (${esc(p.medio)})</span><span>${money(p.pagado)}</span></div>
+        ${p.total - p.pagado > 0 ? `<div class="flex justify-between text-rose-600 font-semibold"><span>Saldo pendiente</span><span>${money(p.total - p.pagado)}</span></div>` : ""}</div>
+        ${p.anulado ? `<p class="text-rose-600 font-bold">ANULADO${p.motivoAnulacion ? ": " + esc(p.motivoAnulacion) : ""}</p>` : ""}
+        <p class="text-xs text-slate-500">Próximo vencimiento: <b>${formatDateES(p.hasta)}</b>. Documento no válido como factura.</p></div>`;
+    const foot = `<button class="${BTN_SEC}" onclick="openMemberDetail('${esc(p.socioId)}')">Ver ficha</button><span class="flex-1"></span>
+      ${w ? `<a class="${BTN_OUT}" href="${w}" target="_blank" rel="noopener">Enviar por WhatsApp</a>` : ""}
+      <button class="${BTN_OUT}" onclick="copyReceipt('${esc(p.id)}')">Copiar texto</button>
+      <button class="${BTN_PRI}" onclick="downloadReceiptPdf('${esc(p.id)}')">Descargar PDF</button>`;
+    openGeneric("Comprobante de pago", "receipt", body, foot);
+}
+async function copyReceipt(id) { const p = pagos.find(x => x.id === id); try { await navigator.clipboard.writeText(receiptText(p)); showToast("Texto copiado"); } catch { showToast("No se pudo copiar desde acá"); } }
+async function saveFile(filename, data) {
+    if (!DL) { showToast("Las descargas no están disponibles en esta vista."); return; }
+    try { await DL.save({ filename, data }); } catch (e) { if (e?.code !== "declined") showToast("No se pudo descargar el archivo."); }
+}
+function downloadReceiptPdf(id) {
+    const p = pagos.find(x => x.id === id); if (!p) return;
+    if (!window.jspdf) { showToast("No se pudo cargar el generador de PDF."); return; }
+    const doc = new window.jspdf.jsPDF({ unit: "mm", format: [148, 210] });
+    const R = 136; let y = 18;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text(cfg.nombre || "AresGym", 12, y);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+    const sub = [cfg.direccion, cfg.telefono, cfg.cuit ? "CUIT " + cfg.cuit : ""].filter(Boolean).join(" · "); if (sub) doc.text(sub, 12, y + 5);
+    doc.setFontSize(9); doc.text("COMPROBANTE DE PAGO", R, 14, { align: "right" }); doc.setFont("helvetica", "bold"); doc.text(nroComp(p.numero), R, 19, { align: "right" });
+    y = 30; doc.setDrawColor(180); doc.line(12, y, R, y); y += 7;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    doc.text(`Fecha: ${formatDateES(p.fecha)} ${p.fecha.slice(11, 16)}`, 12, y); y += 6;
+    doc.text(`Socio: ${p.socioNombre}${p.socioDni ? "  ·  DNI " + p.socioDni : ""}`, 12, y); y += 10;
+    doc.setFont("helvetica", "bold"); doc.text("Concepto", 12, y); doc.text("Importe", R, y, { align: "right" }); y += 2; doc.line(12, y, R, y); y += 6; doc.setFont("helvetica", "normal");
+    for (const [k, v] of receiptLines(p)) { const lines = doc.splitTextToSize(k, 95); doc.text(lines, 12, y); doc.text((v < 0 ? "- " : "") + money(Math.abs(v)), R, y, { align: "right" }); y += 5 * lines.length + 2; }
+    doc.line(12, y - 3, R, y - 3); y += 3;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("TOTAL", 12, y); doc.text(money(p.total), R, y, { align: "right" }); y += 8;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text(`Pagó (${p.medio})`, 12, y); doc.text(money(p.pagado), R, y, { align: "right" }); y += 6;
+    if (p.total - p.pagado > 0) { doc.text("Saldo pendiente", 12, y); doc.text(money(p.total - p.pagado), R, y, { align: "right" }); y += 6; }
+    y += 4; doc.setFont("helvetica", "bold"); doc.text(`Próximo vencimiento: ${formatDateES(p.hasta)}`, 12, y); y += 10;
+    if (p.anulado) { doc.setTextColor(190, 30, 30); doc.setFontSize(22); doc.text("ANULADO", 74, y, { align: "center" }); doc.setTextColor(0); }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110); doc.text("Documento no válido como factura.", 12, 200);
+    saveFile(`comprobante-${nroComp(p.numero)}.pdf`, doc.output("blob"));
+}
+
+// ==========================================
+// REPORTES
+// ==========================================
+let repTab = "caja", repRange = "mes", repMonth = null;
+function rangeDates() {
+    const t = todayStr(); const d = pYmd(t);
+    if (repRange === "hoy") return [t, t, "hoy"];
+    if (repRange === "semana") { const w = (d.getDay() + 6) % 7; return [addDays(t, -w), t, "esta semana"]; }
+    if (repRange === "mesant") { const a = new Date(d.getFullYear(), d.getMonth() - 1, 1), b = new Date(d.getFullYear(), d.getMonth(), 0); return [ymd(a), ymd(b), `${MESES[a.getMonth()]} ${a.getFullYear()}`]; }
+    return [t.slice(0, 8) + "01", t, "este mes"];
+}
+function setRep(tab) { repTab = tab; renderReports(); }
+function setRange(r) { repRange = r; renderReports(); }
+function setRepMonth(m) { repMonth = m; renderReports(); }
+const segBtn = (active, onclick, label) => `<button onclick="${onclick}" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${active ? "bg-sky-500 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"}">${label}</button>`;
+function hbars(rows, fmt = money) {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return rows.map(([k, v]) => `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] gap-2 items-center text-xs"><span class="truncate text-slate-600">${esc(k)}</span><span class="h-2.5 bg-slate-100 rounded-full overflow-hidden"><i class="block h-full bg-sky-500 rounded-full" style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="font-semibold text-slate-800 tabular-nums">${fmt(v)}</span></div>`).join("") || `<p class="text-xs text-slate-400">Sin datos.</p>`;
+}
+function renderReports() {
+    const box = $("reports-content"); if (!box) return;
+    $("rep-tabs").innerHTML = [["caja", "Caja"], ["morosos", "Morosidad"], ["altas", "Altas y bajas"]].map(([k, l]) => segBtn(repTab === k, `setRep('${k}')`, l)).join("");
+    box.innerHTML = repTab === "caja" ? reportCaja() : repTab === "morosos" ? reportMorosos() : reportAltas();
+    lucide.createIcons();
+}
+function reportCaja() {
+    const [a, b, label] = rangeDates();
+    const ps = pagos.filter(p => { const f = (p.fecha || "").slice(0, 10); return f >= a && f <= b; }).sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""));
+    const ok = ps.filter(p => !p.anulado); const tot = ok.reduce((s, p) => s + (Number(p.pagado) || 0), 0);
+    const group = k => { const m = {}; ok.forEach(p => m[p[k] || "—"] = (m[p[k] || "—"] || 0) + (Number(p.pagado) || 0)); return Object.entries(m).sort((x, y) => y[1] - x[1]); };
+    const months = []; const d0 = new Date(); for (let i = 5; i >= 0; i--) months.push(ymd(new Date(d0.getFullYear(), d0.getMonth() - i, 1)).slice(0, 7));
+    const mv = months.map(m => pagos.filter(p => !p.anulado && (p.fecha || "").slice(0, 7) === m).reduce((s, p) => s + (Number(p.pagado) || 0), 0)); const mmax = Math.max(1, ...mv);
+    const saldos = members.filter(m => !m.baja).reduce((s, m) => s + (Number(m.deuda) || 0), 0);
+    return `<div class="flex flex-wrap items-center gap-2">${[["hoy", "Hoy"], ["semana", "Semana"], ["mes", "Este mes"], ["mesant", "Mes anterior"]].map(([k, l]) => segBtn(repRange === k, `setRange('${k}')`, l)).join("")}<span class="flex-1"></span><button class="${BTN_OUT} flex items-center gap-1.5" onclick="exportCaja()"><i data-lucide="download" class="w-3.5 h-3.5"></i>Exportar a Excel</button></div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="${CARD} p-5"><span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cobrado ${esc(label)}</span><p class="text-3xl font-bold text-slate-800 mt-2">${money(tot)}</p><p class="text-xs text-slate-500 mt-1">${ok.length} cobro(s)${ps.length - ok.length ? ` • ${ps.length - ok.length} anulado(s)` : ""} • Saldos a cobrar: ${money(saldos)}</p></div>
+      <div class="${CARD} p-5 space-y-2.5"><p class="font-bold text-sm text-slate-800">Por medio de pago</p>${hbars(group("medio"))}</div>
+      <div class="${CARD} p-5 space-y-2.5"><p class="font-bold text-sm text-slate-800">Por plan</p>${hbars(group("planNombre"))}</div>
+    </div>
+    <div class="${CARD} p-5"><p class="font-bold text-sm text-slate-800 mb-3">Cobrado por mes</p><div class="flex items-end gap-2 h-36">${mv.map((v, i) => `<div class="flex-1 min-w-0 rounded-t-lg ${i === 5 ? "bg-sky-500" : "bg-sky-200"}" style="height:${Math.max(2, v / mmax * 100)}%" title="${money(v)}"></div>`).join("")}</div><div class="flex gap-2 mt-1.5">${months.map((m, i) => `<div class="flex-1 min-w-0 text-center text-[11px] text-slate-500">${MESES[Number(m.slice(5)) - 1]}<br><b class="text-slate-700">${money(mv[i])}</b></div>`).join("")}</div></div>
+    <div class="${CARD} overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider"><th class="py-3 px-4">Fecha</th><th class="py-3 px-4">N°</th><th class="py-3 px-4">Socio</th><th class="py-3 px-4">Plan</th><th class="py-3 px-4">Medio</th><th class="py-3 px-4 text-right">Cobrado</th></tr></thead><tbody class="divide-y divide-slate-100">
+    ${ps.map(p => `<tr class="hover:bg-slate-50 cursor-pointer ${p.anulado ? "line-through text-slate-400" : ""}" onclick="openReceipt('${esc(p.id)}')"><td class="py-2.5 px-4 whitespace-nowrap">${formatDateES(p.fecha).slice(0, 5)} ${esc((p.fecha || "").slice(11, 16))}</td><td class="py-2.5 px-4">${esc(p.numero)}</td><td class="py-2.5 px-4">${esc(p.socioNombre)}</td><td class="py-2.5 px-4">${esc(p.planNombre)}</td><td class="py-2.5 px-4">${esc(p.medio)}</td><td class="py-2.5 px-4 text-right font-semibold tabular-nums">${money(p.pagado)}</td></tr>`).join("") || `<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay cobros ${esc(label)}.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+function morososData() {
+    return members.filter(m => !m.baja).map(m => ({ m, st: getMemberStatus(m), plan: planById(m.planId) })).filter(x => x.st.code === "expired" || x.st.code === "inactive" || x.m.deuda > 0).map(x => {
+        const late = x.st.days < 0 ? -x.st.days : 0; const per = Number(x.plan?.days) || 30;
+        const cuotas = (x.st.code === "expired" || x.st.code === "inactive") ? Math.max(1, Math.ceil(late / per)) : 0;
+        return { ...x, late, debe: (Number(x.m.deuda) || 0) + cuotas * (Number(x.plan?.price) || 0) };
+    }).sort((a, b) => b.late - a.late);
+}
+function reportMorosos() {
+    const rows = morososData(); const total = rows.reduce((s, r) => s + r.debe, 0);
+    const act = members.filter(m => !m.baja).length;
+    return `<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="${CARD} p-5"><span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Socios con deuda</span><p class="text-3xl font-bold text-slate-800 mt-2">${rows.length}</p><p class="text-xs text-slate-500 mt-1">de ${act} activos (${act ? Math.round(rows.length / act * 100) : 0}%)</p></div>
+      <div class="${CARD} p-5"><span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monto estimado adeudado</span><p class="text-3xl font-bold text-rose-600 mt-2">${money(total)}</p><p class="text-xs text-slate-500 mt-1">Saldos + cuotas vencidas al precio en efectivo</p></div>
+      <div class="${CARD} p-5 flex flex-col justify-between gap-3"><p class="text-xs text-slate-500">Incluye cuotas vencidas, inactivos y saldos de pagos parciales. Los botones abren WhatsApp o Gmail con el mensaje armado.</p><button class="${BTN_OUT} flex items-center gap-1.5 self-start" onclick="exportMorosos()"><i data-lucide="download" class="w-3.5 h-3.5"></i>Exportar a Excel</button></div>
+    </div>
+    <div class="${CARD} overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider"><th class="py-3 px-4">Socio</th><th class="py-3 px-4">Teléfono</th><th class="py-3 px-4">Venció</th><th class="py-3 px-4 text-right">Atraso</th><th class="py-3 px-4 text-right">Debe aprox.</th><th class="py-3 px-4"></th></tr></thead><tbody class="divide-y divide-slate-100">
+    ${rows.map(r => { const w = waUrl(r.m, reminderText(r.m)); const g = gmailUrl(r.m); return `<tr><td class="py-2.5 px-4"><button class="font-semibold text-slate-800 hover:text-sky-600" onclick="openMemberDetail('${esc(r.m.id)}')">${esc(r.m.name)}</button><div>${badge(r.st.badgeClass, r.st.shortLabel, r.st.dotClass)}</div></td><td class="py-2.5 px-4">${esc(r.m.phone || "—")}</td><td class="py-2.5 px-4">${formatDateES(r.m.dueDate)}</td><td class="py-2.5 px-4 text-right">${r.late ? r.late + " d" : "—"}</td><td class="py-2.5 px-4 text-right font-semibold tabular-nums">${money(r.debe)}</td><td class="py-2.5 px-4"><div class="flex justify-end gap-1.5">${w ? `<a class="p-2 rounded-xl text-emerald-600 hover:bg-emerald-50" href="${w}" target="_blank" rel="noopener" title="WhatsApp"><i data-lucide="message-circle" class="w-4 h-4"></i></a>` : ""}${g ? `<a class="p-2 rounded-xl text-sky-600 hover:bg-sky-50" href="${g}" target="_blank" rel="noopener" title="Gmail"><i data-lucide="mail" class="w-4 h-4"></i></a>` : ""}<button onclick="openPaymentModal('${esc(r.m.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer">Cobrar</button></div></td></tr>`; }).join("") || `<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay socios con deuda. 💪</td></tr>`}
+    </tbody></table></div></div>`;
+}
+function altasData() {
+    const months = []; const d0 = new Date(); for (let i = 11; i >= 0; i--) months.push(ymd(new Date(d0.getFullYear(), d0.getMonth() - i, 1)).slice(0, 7));
+    return months.map(m => ({ m, altas: members.filter(s => (s.alta || "").slice(0, 7) === m), bajas: members.filter(s => (s.baja || "").slice(0, 7) === m) }));
+}
+function reportAltas() {
+    const data = altasData(); const sel = repMonth && data.some(x => x.m === repMonth) ? repMonth : data[11].m; const cur = data.find(x => x.m === sel);
+    const max = Math.max(1, ...data.flatMap(x => [x.altas.length, x.bajas.length]));
+    const count = (arr, k) => { const o = {}; arr.forEach(s => { const v = s[k] || "Sin dato"; o[v] = (o[v] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const porPlan = {}; members.filter(m => !m.baja).forEach(m => { const n = planName(m); porPlan[n] = (porPlan[n] || 0) + 1; });
+    const mName = m => `${MESES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+    const neto = members.filter(m => !m.baja).length;
+    return `<div class="${CARD} p-5"><div class="flex flex-wrap items-center gap-3 mb-3"><p class="font-bold text-sm text-slate-800">Altas y bajas por mes</p><span class="flex items-center gap-1.5 text-xs text-slate-500"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>Altas</span><span class="flex items-center gap-1.5 text-xs text-slate-500"><i class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></i>Bajas</span><span class="flex-1"></span><button class="${BTN_OUT} flex items-center gap-1.5" onclick="exportAltas()"><i data-lucide="download" class="w-3.5 h-3.5"></i>Exportar a Excel</button></div>
+      <div class="flex items-end gap-1.5 h-36">${data.map(x => `<button onclick="setRepMonth('${x.m}')" class="flex-1 min-w-0 h-full flex items-end gap-0.5 rounded-lg px-0.5 ${x.m === sel ? "bg-sky-50 ring-1 ring-sky-200" : "hover:bg-slate-50"}" title="${mName(x.m)}"><i class="flex-1 bg-emerald-500 rounded-t" style="height:${Math.max(2, x.altas.length / max * 100)}%"></i><i class="flex-1 bg-rose-400 rounded-t" style="height:${Math.max(2, x.bajas.length / max * 100)}%"></i></button>`).join("")}</div>
+      <div class="flex gap-1.5 mt-1.5">${data.map(x => `<div class="flex-1 min-w-0 text-center text-[10px] text-slate-500">${MESES[Number(x.m.slice(5)) - 1]}<br>${x.altas.length}/${x.bajas.length}</div>`).join("")}</div><p class="text-xs text-slate-400 mt-2">Tocá un mes para ver el detalle. Socios activos hoy: <b class="text-slate-700">${neto}</b>.</p></div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="${CARD} p-5 space-y-2"><p class="font-bold text-sm text-slate-800">Altas de ${mName(sel)} (${cur.altas.length})</p>${cur.altas.map(s => `<button class="block text-sm text-slate-700 hover:text-sky-600" onclick="openMemberDetail('${esc(s.id)}')">${esc(s.name)}</button>`).join("") || `<p class="text-xs text-slate-400">Ninguna.</p>`}${cur.altas.length ? `<p class="text-xs text-slate-500 pt-2">Cómo nos conocieron (dato útil para el CM):</p>${hbars(count(cur.altas, "origen"), v => v)}` : ""}</div>
+      <div class="${CARD} p-5 space-y-2"><p class="font-bold text-sm text-slate-800">Bajas de ${mName(sel)} (${cur.bajas.length})</p>${cur.bajas.map(s => `<button class="block text-sm text-slate-700 hover:text-sky-600" onclick="openMemberDetail('${esc(s.id)}')">${esc(s.name)} <span class="text-xs text-slate-400">${esc(s.motivoBaja || "")}</span></button>`).join("") || `<p class="text-xs text-slate-400">Ninguna.</p>`}</div>
+      <div class="${CARD} p-5 space-y-2.5"><p class="font-bold text-sm text-slate-800">Socios activos por plan</p>${hbars(Object.entries(porPlan).sort((a, b) => b[1] - a[1]), v => v)}</div>
+    </div>`;
+}
+function saveXlsx(filename, sheets) {
+    if (!window.XLSX) { showToast("No se pudo cargar el generador de Excel."); return; }
+    const wb = XLSX.utils.book_new();
+    Object.entries(sheets).forEach(([name, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name.slice(0, 31)));
+    const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    saveFile(filename, new Blob([buf]));
+}
+function exportCaja() {
+    const [a, b] = rangeDates();
+    const ps = pagos.filter(p => { const f = (p.fecha || "").slice(0, 10); return f >= a && f <= b; }).sort((x, y) => (x.fecha || "").localeCompare(y.fecha || ""));
+    saveXlsx(`caja-${a}-a-${b}.xlsx`, { Caja: [["Fecha", "Hora", "Comprobante", "Socio", "DNI", "Plan", "Desde", "Hasta", "Precio", "Descuento", "Matrícula", "Saldo anterior", "Total", "Pagado", "Medio", "Anulado", "Nota"], ...ps.map(p => [formatDateES(p.fecha), (p.fecha || "").slice(11, 16), nroComp(p.numero), p.socioNombre, p.socioDni, p.planNombre, formatDateES(p.desde), formatDateES(p.hasta), p.precioLista, p.descuento, p.matricula, p.deudaAnterior, p.total, p.pagado, p.medio, p.anulado ? "Sí" : "", p.nota || ""])] });
+}
+function exportMorosos() { saveXlsx(`morosidad-${todayStr()}.xlsx`, { Morosidad: [["Socio", "DNI", "Teléfono", "Email", "Plan", "Venció", "Días de atraso", "Saldo", "Debe aprox."], ...morososData().map(r => [r.m.name, r.m.dni, r.m.phone, r.m.email, planName(r.m), formatDateES(r.m.dueDate), r.late, Number(r.m.deuda) || 0, r.debe])] }); }
+function exportAltas() {
+    const data = altasData();
+    saveXlsx(`altas-y-bajas-${todayStr()}.xlsx`, { Resumen: [["Mes", "Altas", "Bajas"], ...data.map(x => [x.m, x.altas.length, x.bajas.length])], Detalle: [["Tipo", "Fecha", "Socio", "DNI", "Plan", "Motivo / origen"], ...members.filter(m => m.alta).map(m => ["Alta", formatDateES(m.alta), m.name, m.dni, planName(m), m.origen || ""]), ...members.filter(m => m.baja).map(m => ["Baja", formatDateES(m.baja), m.name, m.dni, planName(m), m.motivoBaja || ""])] });
+}
+function exportSocios() { saveXlsx(`socios-${todayStr()}.xlsx`, { Socios: [["N°", "Nombre", "DNI", "Teléfono", "Email", "Plan", "Estado", "Vence", "Saldo", "Apto vence", "Alta", "Baja"], ...members.map(m => [m.numero, m.name, m.dni, m.phone, m.email, planName(m), getMemberStatus(m).label, formatDateES(m.dueDate), Number(m.deuda) || 0, formatDateES(m.aptoVence), formatDateES(m.alta), m.baja ? formatDateES(m.baja) : ""])] }); }
+
+// ==========================================
+// RUTINAS (EXCEL)
+// ==========================================
+function renderRoutinesGrid() {
+    $("general-routines-library").innerHTML = routineTemplates.map(tpl => `<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between gap-3">
+        <div><div class="flex items-center gap-2 mb-1.5"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-50 text-sky-700">General</span><span class="text-[11px] text-slate-400">${Object.keys(tpl.sheets).length} hoja(s)</span></div><h5 class="font-bold text-sm text-slate-800">${esc(tpl.title)}</h5><p class="text-xs text-slate-400 mt-0.5 truncate">${esc(tpl.fileName)}</p></div>
+        <button onclick="previewTemplateExcel('${esc(tpl.id)}')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100"><i data-lucide="eye" class="w-3.5 h-3.5"></i><span>Previsualizar Excel</span></button></div>`).join("") || `<p class="text-sm text-slate-400">Todavía no hay rutinas generales.</p>`;
+    $("routines-grid").innerHTML = members.filter(m => !m.baja).map(m => {
+        const custom = m.routineType === "custom"; const fileName = getMemberExcelData(m)?.fileName || "—";
+        return `<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between gap-3">
+          <div><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h4 class="font-bold text-sm text-slate-800 truncate">${esc(m.name)}</h4><span class="text-[11px] text-slate-500">${esc(planName(m))}</span></div><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${custom ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-700"}">${custom ? "Personalizada" : "General"}</span></div>
+          <div class="mt-2.5 bg-slate-50 rounded-xl p-2.5"><p class="text-xs font-semibold text-slate-700">${esc(m.routineTitle || "Sin rutina")}</p><p class="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5"><i data-lucide="file-spreadsheet" class="w-3 h-3"></i><span class="truncate">${esc(fileName)}</span></p></div></div>
+          <div class="grid grid-cols-2 gap-2"><button onclick="previewMemberExcel('${esc(m.id)}')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100"><i data-lucide="eye" class="w-3.5 h-3.5"></i><span>Ver Excel</span></button><button onclick="openRoutineModal('${esc(m.id)}')" class="py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Cambiar / Subir</button></div></div>`;
+    }).join("") || `<p class="text-sm text-slate-400">No hay socios activos.</p>`;
+}
+function parseExcelFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = evt => {
+            try {
+                const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" }); const sheets = {};
+                wb.SheetNames.forEach(n => { const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" }).filter(r => r.some(c => String(c).trim() !== "")).map(r => r.map(c => String(c))); sheets[n] = rows.length ? rows : [["Planilla vacía"]]; });
+                resolve({ fileName: file.name, sheets });
+            } catch (err) { reject(err); }
+        };
+        reader.onerror = reject; reader.readAsArrayBuffer(file);
+    });
+}
+function getMemberExcelData(member) {
+    if (member.routineType === "custom" && member.customExcel) return { title: member.routineTitle, typeLabel: `Personalizada (${member.name})`, fileName: member.customExcel.fileName, sheets: member.customExcel.sheets };
+    const tpl = routineTemplates.find(r => r.id === member.routineTemplateId);
+    if (!tpl) return null;
+    return { title: tpl.title, typeLabel: `Rutina General • ${member.name}`, fileName: tpl.fileName, sheets: tpl.sheets };
+}
+function previewMemberExcel(id) { const m = memberById(id); const x = m && getMemberExcelData(m); if (!x) { showToast("Este socio no tiene una planilla asociada"); return; } openExcelPreviewModal(x); }
+function previewTemplateExcel(id) { const t = routineTemplates.find(r => r.id === id); if (t) openExcelPreviewModal({ title: t.title, typeLabel: "Rutina General", fileName: t.fileName, sheets: t.sheets }); }
+function previewSelectedGeneralRoutine() { previewTemplateExcel($("routine-general-select").value); }
+function openExcelPreviewModal(x) {
+    currentPreviewData = x;
+    $("excel-preview-title").textContent = x.title; $("excel-preview-badge").textContent = x.typeLabel; $("excel-preview-filename").textContent = x.fileName;
+    const names = Object.keys(x.sheets);
+    $("excel-sheet-tabs").innerHTML = names.map((n, i) => `<button type="button" data-i="${i}" class="excel-sheet-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-100 text-slate-600">${esc(n)}</button>`).join("");
+    document.querySelectorAll(".excel-sheet-tab").forEach(b => b.onclick = () => renderExcelSheet(names[Number(b.dataset.i)]));
+    if (names.length) renderExcelSheet(names[0]);
+    openModal("modal-excel-preview");
+}
+function renderExcelSheet(name) {
+    if (!currentPreviewData?.sheets[name]) return;
+    const names = Object.keys(currentPreviewData.sheets);
+    document.querySelectorAll(".excel-sheet-tab").forEach(b => { const on = names[Number(b.dataset.i)] === name; b.className = `excel-sheet-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${on ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`; });
+    const rows = currentPreviewData.sheets[name]; let html = "";
+    rows.forEach((row, r) => {
+        if (r === 0) html += `<thead><tr class="bg-emerald-700 text-white font-semibold"><th class="py-2 px-3 border border-emerald-800 w-10">#</th>${row.map(c => `<th class="py-2 px-3 border border-emerald-800 whitespace-nowrap">${esc(c)}</th>`).join("")}</tr></thead><tbody>`;
+        else html += `<tr class="${r % 2 ? "bg-white" : "bg-emerald-50/40"}"><td class="py-2 px-3 border border-slate-200 text-slate-400 text-center">${r}</td>${row.map(c => `<td class="py-2 px-3 border border-slate-200 text-slate-700">${esc(c)}</td>`).join("")}</tr>`;
+    });
+    $("excel-preview-table").innerHTML = html + "</tbody>";
+}
+function downloadCurrentExcel() {
+    if (!currentPreviewData) return;
+    const out = currentPreviewData.fileName.replace(/\.(xls|csv)$/i, "") .replace(/\.xlsx$/i, "") + ".xlsx";
+    saveXlsx(out, currentPreviewData.sheets);
+}
+function setRoutineMode(mode) {
+    currentRoutineModalMode = mode;
+    $("btn-mode-general").className = `py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${mode === "general" ? "bg-white text-sky-700 shadow-sm" : "text-slate-600 hover:text-slate-800"}`;
+    $("btn-mode-custom").className = `py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${mode === "custom" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-600 hover:text-slate-800"}`;
+    $("routine-mode-general-box").classList.toggle("hidden", mode !== "general");
+    $("routine-mode-custom-box").classList.toggle("hidden", mode !== "custom");
+}
+function openRoutineModal(id) {
+    const m = memberById(id); if (!m) return;
+    $("routine-member-id").value = m.id;
+    $("routine-member-subtitle").textContent = `Socio: ${m.name} • Plan: ${planName(m)}`;
+    $("routine-general-select").innerHTML = routineTemplates.map(r => `<option value="${esc(r.id)}">${esc(r.title)} (${esc(r.fileName)})</option>`).join("");
+    if (m.routineTemplateId) $("routine-general-select").value = m.routineTemplateId;
+    $("routine-custom-title").value = m.routineType === "custom" ? m.routineTitle : `Personalizada - ${m.name}`;
+    $("routine-custom-file").value = "";
+    $("routine-current-file-label").textContent = m.customExcel ? `Archivo actual cargado: ${m.customExcel.fileName}` : "Aún no tiene un archivo Excel personalizado cargado.";
+    setRoutineMode(m.routineType || "general");
+    openModal("modal-routine");
+}
+async function handleRoutineSave(e) {
+    e.preventDefault();
+    const id = $("routine-member-id").value; const m = memberById(id); if (!m) return;
+    let upd;
+    if (currentRoutineModalMode === "general") {
+        const tpl = routineTemplates.find(r => r.id === $("routine-general-select").value); if (!tpl) return;
+        upd = { routineType: "general", routineTemplateId: tpl.id, routineTitle: tpl.title };
+    } else {
+        const title = $("routine-custom-title").value.trim() || `Personalizada - ${m.name}`; const fi = $("routine-custom-file");
+        upd = { routineType: "custom", routineTemplateId: null, routineTitle: title };
+        if (fi.files && fi.files[0]) { try { upd.customExcelJson = JSON.stringify(await parseExcelFile(fi.files[0])); } catch { showToast("Error al leer el archivo Excel"); return; } }
+        else if (!m.customExcel) { showToast("Seleccioná un archivo Excel para la rutina personalizada"); return; }
+    }
+    try { await dbUpdate("socios/" + id, upd); closeModal("modal-routine"); showToast(`Rutina de ${m.name} actualizada`); } catch { }
+}
+
+// ==========================================
+// CONFIGURACIÓN: PLANES, DESCUENTOS, DATOS, RUTINAS
+// ==========================================
+function syncDynamicSelects() {
+    const opt = (arr, label, sel) => arr.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? "selected" : ""}>${esc(label(x))}</option>`).join("");
+    const pf = $("plan-filter"); const cur = pf.value;
+    pf.innerHTML = `<option value="all">Todos los planes</option>` + opt(gymPlans, p => `${p.name} (${money(p.price)})${p.activo === false ? " · no disponible" : ""}`);
+    pf.value = gymPlans.some(p => p.id === cur) ? cur : "all";
+    const plabel = p => `${p.name} (${money(p.price)} Ef. / ${money(p.transferPrice ?? p.price)} Transf.)`;
+    for (const id of ["new-plan", "pay-plan"]) { const el = $(id); const v = el.value; el.innerHTML = opt(activePlans(), plabel); if (activePlans().some(p => p.id === v)) el.value = v; }
+    for (const id of ["new-discount", "pay-discount"]) { const el = $(id); const v = el.value; el.innerHTML = `<option value="">Sin descuento</option>` + opt(descuentos.filter(d => d.activo !== false), d => `${d.name} (${d.tipo === "monto" ? money(d.valor) : d.valor + "%"})`); el.value = descuentos.some(d => d.id === v) ? v : ""; }
+    const nr = $("new-routine-type"); const rv = nr.value; nr.innerHTML = `<option value="">Sin rutina</option>` + opt(routineTemplates, r => r.title); if (routineTemplates.some(r => r.id === rv)) nr.value = rv;
+}
+function renderSettings() {
+    $("settings-plans-list").innerHTML = gymPlans.map(p => `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 ${p.activo === false ? "opacity-50" : ""}">
+        <div class="min-w-0"><p class="font-semibold text-sm text-slate-800">${esc(p.name)}${p.activo === false ? " <span class='text-xs text-slate-400'>(no disponible)</span>" : ""}</p><p class="text-xs text-slate-500">Vigencia: ${esc(p.days)} día(s)${p.historial?.length > 1 ? ` • último aumento ${formatDateES(p.historial[p.historial.length - 1].desde)}` : ""}</p></div>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1" title="Precio Efectivo"><span class="text-[11px] font-semibold text-emerald-600">Ef. $</span><input type="number" value="${esc(p.price)}" onchange="updatePlanPrice('${esc(p.id)}','price',this.value)" class="w-20 bg-transparent text-sm font-semibold text-slate-800 focus:outline-none"></div>
+          <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1" title="Precio Transferencia"><span class="text-[11px] font-semibold text-sky-600">Tr. $</span><input type="number" value="${esc(p.transferPrice ?? p.price)}" onchange="updatePlanPrice('${esc(p.id)}','transferPrice',this.value)" class="w-20 bg-transparent text-sm font-semibold text-slate-800 focus:outline-none"></div>
+          <button onclick="togglePlan('${esc(p.id)}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50" title="${p.activo === false ? "Volver a ofrecer" : "Dejar de ofrecer (se conserva el historial)"}"><i data-lucide="${p.activo === false ? "rotate-ccw" : "archive"}" class="w-4 h-4"></i></button>
+        </div></div>`).join("") || `<p class="text-sm text-slate-400 py-4">Todavía no hay planes.</p>`;
+    $("settings-routines-list").innerHTML = routineTemplates.map(r => `<div class="flex items-center justify-between gap-3 py-3"><div class="min-w-0"><p class="font-semibold text-sm text-slate-800 truncate">${esc(r.title)}</p><p class="text-xs text-slate-400 truncate">${esc(r.fileName)}</p></div><div class="flex gap-1"><button onclick="previewTemplateExcel('${esc(r.id)}')" class="p-2 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" title="Previsualizar"><i data-lucide="eye" class="w-4 h-4"></i></button><button onclick="deleteRoutineTemplate('${esc(r.id)}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50" title="Eliminar"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`).join("");
+    $("settings-discounts-list").innerHTML = descuentos.map(d => `<div class="flex items-center justify-between gap-3 py-2.5 ${d.activo === false ? "opacity-50" : ""}"><span class="text-sm font-medium text-slate-800">${esc(d.name)}</span><div class="flex items-center gap-2"><span class="text-sm font-semibold text-slate-700">${d.tipo === "monto" ? money(d.valor) : esc(d.valor) + "%"}</span><button onclick="toggleDiscount('${esc(d.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50" title="${d.activo === false ? "Reactivar" : "Desactivar"}"><i data-lucide="${d.activo === false ? "rotate-ccw" : "x"}" class="w-4 h-4"></i></button></div></div>`).join("") || `<p class="text-xs text-slate-400 py-2">Sin descuentos. Ej: Familiar 10%, Estudiante 15%.</p>`;
+    const f = $("cfg-gym-form");
+    if (f && !f.contains(document.activeElement)) { for (const k of ["nombre", "direccion", "telefono", "cuit", "matricula", "diasInactivo"]) if (f.elements[k]) f.elements[k].value = cfg[k] ?? ""; }
+    const nEj = members.filter(m => m.ejemplo).length;
+    $("cfg-examples").innerHTML = nEj ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><p class="text-xs text-amber-800">Hay ${nEj} socios de ejemplo (con sus pagos). Borralos antes de cargar los reales.</p><button onclick="deleteExamples()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 whitespace-nowrap cursor-pointer">Borrar ejemplos</button></div>` : "";
+}
+async function handleAddPlan(e) {
+    e.preventDefault();
+    const name = $("cfg-plan-name").value.trim(); const price = Number($("cfg-plan-price").value) || 0; const transferPrice = Number($("cfg-plan-transfer").value) || price; const days = Number($("cfg-plan-days").value) || 30;
+    if (!name) return;
+    try { await dbSet("planes/" + newId("pl"), { name, price, transferPrice, days, activo: true, historial: [{ desde: todayStr(), price, transferPrice }] }); e.target.reset(); $("cfg-plan-days").value = 30; showToast(`Plan "${name}" agregado`); } catch { }
+}
+async function updatePlanPrice(planId, field, v) {
+    const p = planById(planId); if (!p) return; const val = Number(v) || 0;
+    const next = { ...p, [field]: val }; const hist = [...(p.historial || [])];
+    const last = hist[hist.length - 1];
+    if (last && last.desde === todayStr()) hist[hist.length - 1] = { desde: todayStr(), price: next.price, transferPrice: next.transferPrice }; else hist.push({ desde: todayStr(), price: next.price, transferPrice: next.transferPrice });
+    try { await dbUpdate("planes/" + planId, { [field]: val, historial: hist }); showToast(`Tarifa de "${p.name}" actualizada. Los cobros anteriores no cambian.`); } catch { }
+}
+async function togglePlan(planId) { const p = planById(planId); if (!p) return; if (p.activo !== false && activePlans().length <= 1) { showToast("Tiene que quedar al menos un plan disponible"); return; } try { await dbUpdate("planes/" + planId, { activo: p.activo === false }); } catch { } }
+async function handleAddDiscount(e) {
+    e.preventDefault(); const f = e.target; const name = f.elements.dname.value.trim(); if (!name) return;
+    try { await dbSet("descuentos/" + newId("d"), { name, tipo: f.elements.dtipo.value, valor: Number(f.elements.dvalor.value) || 0, activo: true }); f.reset(); showToast("Descuento agregado"); } catch { }
+}
+async function toggleDiscount(id) { const d = descById(id); if (d) try { await dbUpdate("descuentos/" + id, { activo: d.activo === false }); } catch { } }
+async function handleSaveGym(e) {
+    e.preventDefault(); const f = e.target;
+    const data = { ...cfg, nombre: f.elements.nombre.value.trim() || "AresGym", direccion: f.elements.direccion.value.trim(), telefono: f.elements.telefono.value.trim(), cuit: f.elements.cuit.value.trim(), matricula: Number(f.elements.matricula.value) || 0, diasInactivo: Math.max(1, Number(f.elements.diasInactivo.value) || 10) };
+    try { await dbSet("config/general", data); showToast("Configuración guardada"); } catch { }
+}
+async function handleAddRoutineTemplate(e) {
+    e.preventDefault(); const title = $("cfg-routine-name").value.trim(); const fi = $("cfg-routine-excel");
+    if (!title || !fi.files || !fi.files[0]) return;
+    try { const parsed = await parseExcelFile(fi.files[0]); await dbSet("rutinas/" + newId("r"), { title, fileName: parsed.fileName, sheetsJson: JSON.stringify(parsed.sheets) }); e.target.reset(); showToast(`Rutina general "${title}" cargada`); }
+    catch (err) { if (!err?.code) showToast("No se pudo procesar el archivo Excel"); }
+}
+function deleteRoutineTemplate(id) {
+    const r = routineTemplates.find(x => x.id === id); if (!r) return;
+    const usan = members.filter(m => m.routineTemplateId === id).length;
+    openGeneric("Eliminar rutina general", "trash-2", `<p class="text-sm text-slate-600">Se elimina "${esc(r.title)}".${usan ? ` ${usan} socio(s) la tienen asignada y van a quedar sin rutina.` : ""}</p>`, `<button class="${BTN_SEC}" onclick="closeModal('modal-generic')">Cancelar</button><button class="${BTN_DANGER}" onclick="confirmDeleteRoutine('${esc(id)}')">Eliminar</button>`);
+}
+async function confirmDeleteRoutine(id) {
+    try { for (const m of members.filter(x => x.routineTemplateId === id)) await dbUpdate("socios/" + m.id, { routineTemplateId: null, routineTitle: "" }); await dbDelete("rutinas/" + id); closeModal("modal-generic"); showToast("Rutina eliminada"); } catch { }
+}
+function deleteExamples() {
+    openGeneric("Borrar datos de ejemplo", "trash-2", `<p class="text-sm text-slate-600">Se borran los socios marcados como ejemplo y sus pagos. Los planes, rutinas, descuentos y socios reales quedan como están.</p>`, `<button class="${BTN_SEC}" onclick="closeModal('modal-generic')">Cancelar</button><button class="${BTN_DANGER}" onclick="confirmDeleteExamples()">Borrar</button>`);
+}
+async function confirmDeleteExamples() {
+    closeModal("modal-generic"); showToast("Borrando…");
+    const ids = new Set(members.filter(m => m.ejemplo).map(m => m.id));
+    try { for (const p of pagos.filter(p => ids.has(p.socioId))) await dbDelete("pagos/" + p.id); for (const id of ids) await dbDelete("socios/" + id); showToast("Datos de ejemplo borrados"); } catch { }
+}
+
+// ==========================================
+// CARGA INICIAL (IMPORTAR PLANILLA)
+// ==========================================
+const IMP_FIELDS = [["", "(no importar)"], ["name", "Nombre y apellido"], ["nombre", "Solo nombre"], ["apellido", "Solo apellido"], ["dni", "DNI"], ["phone", "Teléfono"], ["email", "Email"], ["plan", "Plan"], ["dueDate", "Vencimiento / pagó hasta"], ["aptoVence", "Vence apto físico"], ["alta", "Fecha de alta"], ["nacimiento", "Nacimiento"], ["direccion", "Dirección"], ["observaciones", "Observaciones"]];
+const GUESS = [["name", /nombre.*apellido|apellido.*nombre|socio|alumno|cliente/], ["nombre", /^nombres?$/], ["apellido", /apellido/], ["dni", /dni|documento/], ["phone", /tel|cel|whats|movil/], ["email", /mail|correo/], ["plan", /plan|cuota|modalidad|actividad/], ["aptoVence", /apto|medic|certific/], ["dueDate", /venc|hasta|proximo pago|vto/], ["alta", /alta|ingreso|inscrip|inicio/], ["nacimiento", /nacim|cumple/], ["direccion", /direc|domic/], ["observaciones", /obs|nota|coment/]];
+let imp = { rows: [], map: [] };
+function parseFecha(v) {
+    if (v instanceof Date) return ymd(v);
+    const s = String(v ?? "").trim(); if (!s) return "";
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (m) { let y = Number(m[3]); if (y < 100) y += 2000; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
+    if (/^\d{5}$/.test(s)) return new Date(Date.UTC(1899, 11, 30) + Number(s) * 864e5).toISOString().slice(0, 10);
+    return "";
+}
+function parsePasted(txt) {
+    const lines = txt.replace(/\r/g, "").split("\n").filter(l => l.trim()); if (!lines.length) return [];
+    const sep = lines[0].includes("\t") ? "\t" : (lines[0].split(";").length > lines[0].split(",").length ? ";" : ",");
+    return lines.map(l => l.split(sep).map(c => c.trim().replace(/^"|"$/g, "")));
+}
+function openImport() {
+    imp = { rows: [], map: [] };
+    openGeneric("Importar socios desde planilla", "file-up", `<p class="text-xs text-slate-500">Subí el Excel o CSV donde tienen hoy a los socios, o pegá las filas copiadas (con la fila de títulos). Antes de guardar vas a ver una vista previa.</p>
+      <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 bg-white border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+      <textarea id="imp-text" rows="4" placeholder="...o pegá acá las filas copiadas de Excel o Google Sheets" class="${INPUT} font-mono text-xs"></textarea>
+      <div class="flex justify-end"><button type="button" class="${BTN_OUT}" onclick="downloadImportTemplate()">Descargar planilla modelo</button></div>
+      <div id="imp-prev"></div>`, `<button class="${BTN_SEC}" onclick="closeModal('modal-generic')">Cancelar</button><button id="imp-go" class="${BTN_PRI} disabled:opacity-40" disabled onclick="runImport()">Importar</button>`, "max-w-3xl");
+    $("imp-file").onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const buf = await f.arrayBuffer(); const wb = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: true }); imp.rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: false, dateNF: "yyyy-mm-dd" }).filter(r => r.some(c => String(c).trim())); imp.map = []; importPreview(); }
+        catch { showToast("No se pudo leer el archivo"); }
+    };
+    $("imp-text").oninput = e => { imp.rows = parsePasted(e.target.value); imp.map = []; importPreview(); };
+}
+function downloadImportTemplate() { saveXlsx("planilla-modelo-socios.xlsx", { Socios: [["Nombre y apellido", "DNI", "Teléfono", "Email", "Plan", "Vence", "Apto vence", "Alta", "Observaciones"], ["Juan Pérez", "30123456", "3496 551234", "juan@gmail.com", gymPlans[0]?.name || "Mes de Musculación", "15/12/2026", "01/03/2027", "15/03/2024", ""]] }); }
+function buildImport() {
+    const seen = new Set(members.map(m => m.dni).filter(Boolean)); const head = imp.rows[0] || [];
+    return imp.rows.slice(1).map((r, k) => {
+        const g = key => { const i = imp.map.indexOf(key); return i >= 0 ? String(r[i] ?? "").trim() : ""; };
+        const name = g("name") || [g("nombre"), g("apellido")].filter(Boolean).join(" ");
+        const n = k + 2; const dni = g("dni").replace(/\D/g, "");
+        if (!name) return { n, err: "sin nombre" };
+        if (dni && seen.has(dni)) return { n, err: `DNI ${dni} repetido o ya cargado` };
+        if (dni) seen.add(dni);
+        const pn = normalizeText(g("plan")); const plan = pn ? (gymPlans.find(p => normalizeText(p.name) === pn) || gymPlans.find(p => normalizeText(p.name).includes(pn) || pn.includes(normalizeText(p.name)))) : null;
+        return { n, data: { name: name.replace(/,\s*/, ", ").includes(",") ? name.split(",").map(s => s.trim()).reverse().join(" ") : name, dni, phone: g("phone"), email: g("email"), planId: plan?.id || "", dueDate: parseFecha(g("dueDate")) || null, aptoVence: parseFecha(g("aptoVence")), alta: parseFecha(g("alta")) || todayStr(), nacimiento: parseFecha(g("nacimiento")), direccion: g("direccion"), observaciones: g("observaciones"), emergencia: "", origen: "", deuda: 0, baja: null, motivoBaja: "", mailSent: false, routineType: "general", routineTemplateId: null, routineTitle: "", customExcelJson: "", importado: todayStr() } };
+    });
+}
+function importPreview() {
+    const box = $("imp-prev"); const go = $("imp-go");
+    if (imp.rows.length < 2) { box.innerHTML = imp.rows.length ? `<p class="text-xs text-slate-500">Falta la fila de títulos o los datos.</p>` : ""; go.disabled = true; return; }
+    const head = imp.rows[0];
+    if (imp.map.length !== head.length) imp.map = head.map(h => { const n = normalizeText(h); return (GUESS.find(([, re]) => re.test(n)) || [""])[0]; });
+    const res = buildImport(); const ok = res.filter(r => !r.err);
+    box.innerHTML = `<div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="text-xs w-full"><thead class="bg-slate-50"><tr>${head.map((h, i) => `<th class="p-2 text-left align-top"><div class="text-slate-500 mb-1">${esc(h)}</div><select data-i="${i}" class="imp-map px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs min-w-[120px]">${IMP_FIELDS.map(([k, l]) => `<option value="${k}" ${imp.map[i] === k ? "selected" : ""}>${l}</option>`).join("")}</select></th>`).join("")}</tr></thead>
+      <tbody class="divide-y divide-slate-100">${imp.rows.slice(1, 6).map(r => `<tr>${head.map((_, i) => `<td class="p-2 text-slate-700 whitespace-nowrap">${esc(r[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="text-sm mt-3"><b>${ok.length}</b> socios listos para importar${res.length - ok.length ? `, <b class="text-rose-600">${res.length - ok.length}</b> con problemas:` : "."}</p>
+      ${res.filter(r => r.err).slice(0, 8).map(r => `<p class="text-xs text-slate-500">Fila ${r.n}: ${esc(r.err)}</p>`).join("")}
+      ${ok.some(r => !r.data.planId) ? `<p class="text-xs bg-sky-50 border border-sky-100 rounded-xl p-2.5 mt-2">Los que no tienen un plan reconocido quedan sin plan; se elige al cobrarles.</p>` : ""}`;
+    box.querySelectorAll(".imp-map").forEach(s => s.onchange = () => { imp.map[Number(s.dataset.i)] = s.value; importPreview(); });
+    go.disabled = !ok.length; go.textContent = `Importar ${ok.length} socios`;
+}
+async function runImport() {
+    const ok = buildImport().filter(r => !r.err); const go = $("imp-go"); go.disabled = true;
+    let numero = Math.max(0, ...members.map(m => Number(m.numero) || 0)); let i = 0;
+    try { for (const r of ok) { numero++; i++; go.textContent = `Importando ${i} de ${ok.length}…`; await dbSet("socios/" + newId("s"), { ...r.data, numero }); } closeModal("modal-generic"); showToast(`${ok.length} socios importados`); switchTab("members"); setStatusFilter("all"); }
+    catch { go.disabled = false; go.textContent = "Reintentar"; }
+}
+
+// ==========================================
+// CONTROL DE ACCESO (consulta, sin registro por ahora)
+// ==========================================
+function checkMemberAccess() {
+    const q = normalizeText($("checkin-input").value); const box = $("checkin-result"); if (!q) return;
+    const m = members.find(x => !x.baja && normalizeText(x.dni) === q) || members.find(x => !x.baja && normalizeText(x.name).includes(q));
+    box.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "bg-amber-50", "border-amber-200", "bg-rose-50", "border-rose-200");
+    if (!m) { box.classList.add("bg-rose-50", "border-rose-200"); box.innerHTML = `<div class="flex items-center gap-3"><i data-lucide="user-x" class="w-8 h-8 text-rose-500"></i><div><p class="font-bold text-rose-700">Socio no encontrado</p><p class="text-xs text-rose-600">Verificá el DNI ingresado o dalo de alta como nuevo socio.</p></div></div>`; lucide.createIcons(); return; }
+    const st = getMemberStatus(m); const ap = aptoStatus(m);
+    const apto = ap.code === "bad" || ap.code === "none" ? `<p class="text-xs font-semibold text-rose-600 mt-1">⚠️ ${esc(ap.label)}</p>` : "";
+    if (st.code === "ok" || st.code === "warning") {
+        box.classList.add(st.code === "ok" ? "bg-emerald-50" : "bg-amber-50", st.code === "ok" ? "border-emerald-200" : "border-amber-200");
+        box.innerHTML = `<div class="flex items-center justify-between gap-3"><div><span class="text-[11px] font-bold uppercase tracking-wider ${st.code === "ok" ? "text-emerald-600" : "text-amber-600"}">${st.code === "ok" ? "Acceso Permitido" : "Acceso Permitido (Aviso)"}</span><h4 class="text-xl font-bold text-slate-800">${esc(m.name)}</h4><p class="text-sm text-slate-600">Plan: ${esc(planName(m))} • Vence: ${formatDateES(m.dueDate)}</p>${apto}</div><i data-lucide="${st.code === "ok" ? "check-circle-2" : "alert-circle"}" class="w-10 h-10 ${st.code === "ok" ? "text-emerald-500" : "text-amber-500"}"></i></div>`;
+    } else {
+        box.classList.add("bg-rose-50", "border-rose-200");
+        box.innerHTML = `<div class="flex items-center justify-between gap-3"><div><span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Cuota Vencida - Requiere Pago</span><h4 class="text-xl font-bold text-slate-800">${esc(m.name)}</h4><p class="text-sm text-rose-700">⛔ ${esc(st.label)} (${formatDateES(m.dueDate)})</p>${apto}</div><button onclick="openPaymentModal('${esc(m.id)}')" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer">Cobrar Ahora</button></div>`;
+    }
+    lucide.createIcons();
+}
+
+// ==========================================
+// MODALES Y ARRANQUE
+// ==========================================
+function openModal(id) { const m = $(id); m.classList.remove("hidden"); m.classList.add("flex"); lucide.createIcons(); }
+function closeModal(id) { const m = $(id); m.classList.add("hidden"); m.classList.remove("flex"); }
+function openGeneric(title, iconName, body, foot, width = "max-w-lg") {
+    $("gm-box").className = `bg-white rounded-3xl ${width} w-full shadow-xl border border-slate-100 flex flex-col max-h-[92vh]`;
+    $("gm-title").textContent = title;
+    $("gm-icon").innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+    $("gm-body").innerHTML = body; $("gm-foot").innerHTML = foot || "";
+    openModal("modal-generic");
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") ["modal-generic", "modal-payment", "modal-new-member", "modal-routine", "modal-excel-preview"].forEach(id => { if (!$(id).classList.contains("hidden")) closeModal(id); }); });
+function refreshAllViews() {
+    syncDynamicSelects(); renderDashboard(); renderMembersTable(); renderRoutinesGrid(); renderSettings();
+    if (currentTab === "reports") renderReports();
+    lucide.createIcons();
+}
+window.addEventListener("DOMContentLoaded", () => {
+    const s = new Date().toLocaleDateString("es-AR", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    $("current-date").textContent = s.charAt(0).toUpperCase() + s.slice(1);
+    refreshAllViews(); boot();
+});
+
+</script>
+</div>
+
+</body></html>

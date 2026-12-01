@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AresGym - Sistema de Gestión de Gimnasio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS para leer y previsualizar archivos Excel (.xlsx, .xls, .csv) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        sky: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-sky-200 selection:text-sky-900">
+
+    <!-- Contenedor Principal -->
+    <div class="min-h-screen flex flex-col md:flex-row">
+
+        <!-- Sidebar / Navegación Lateral -->
+        <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-shrink-0 flex flex-col justify-between">
+            <div>
+                <!-- Logo -->
+                <div class="p-6 flex items-center gap-3 border-b border-slate-100">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="dumbbell" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg text-slate-800 tracking-tight leading-none">Ares<span class="text-sky-500">Gym</span></h1>
+                        <span class="text-xs text-slate-400 font-medium">Gestión Integral</span>
+                    </div>
+                </div>
+
+                <!-- Menú de Navegación -->
+                <nav class="p-4 flex md:flex-col gap-2 overflow-x-auto">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-sky-50 text-sky-600 w-full whitespace-nowrap">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                        <span>Resumen General</span>
+                    </button>
+                    <button onclick="switchTab('members')" id="nav-members" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                        <span>Socios y Cuotas</span>
+                    </button>
+                    <button onclick="switchTab('routines')" id="nav-routines" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                        <span>Rutinas</span>
+                    </button>
+                    <button onclick="switchTab('checkin')" id="nav-checkin" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="scan-line" class="w-5 h-5"></i>
+                        <span>Control de Acceso</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all w-full whitespace-nowrap">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                        <span>Planes y Config.</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Pie del Sidebar (Info rápida) -->
+            <div class="hidden md:block p-4 m-4 rounded-2xl bg-sky-50/70 border border-sky-100">
+                <div class="flex items-center gap-2 text-sky-700 font-semibold text-xs mb-1">
+                    <i data-lucide="mail-check" class="w-4 h-4"></i>
+                    <span>Avisos por Gmail</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    El sistema envía correos automáticos 5 días antes del vencimiento y al cumplirse la fecha.
+                </p>
+            </div>
+        </aside>
+
+        <!-- Área de Contenido Principal -->
+        <main class="flex-1 flex flex-col max-w-full overflow-hidden">
+            
+            <!-- Header Superior -->
+            <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-10">
+                <div>
+                    <h2 id="page-title" class="text-xl font-bold text-slate-800">Resumen General</h2>
+                    <p id="current-date" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="runAutoGmailBatch()" class="flex items-center gap-2 bg-white hover:bg-sky-50 text-sky-600 border border-sky-200 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Simular tarea automática diaria de envío de correos">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Ejecutar Avisos Gmail Hoy</span>
+                    </button>
+                    <button onclick="openModal('modal-new-member')" class="flex items-center gap-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm shadow-sky-200 transition-all cursor-pointer">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Nuevo Socio</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Contenedor de Vistas -->
+            <div class="p-6 flex-1 overflow-y-auto space-y-6">
+
+                <!-- VISTA 1: DASHBOARD / RESUMEN -->
+                <section id="view-dashboard" class="space-y-6">
+                    <!-- Banner Estado Automatización Gmail -->
+                    <div class="bg-white p-4 rounded-2xl border border-sky-100 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="mail" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-sm font-bold text-slate-800">Notificaciones Automáticas vía Gmail</h3>
+                                    <span id="auto-mail-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">Activo (09:00 hs)</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5">Remitente configurado: <span class="font-medium text-slate-700">aresgym.notificaciones@gmail.com</span></p>
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" id="toggle-auto-gmail" checked onchange="toggleAutoGmail()" class="sr-only peer">
+                            <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-500"></div>
+                            <span class="text-xs font-semibold text-slate-600">Envío automático</span>
+                        </label>
+                    </div>
+
+                    <!-- Tarjetas de Métricas (KPIs) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Socios Al Día -->
+                        <div onclick="switchTab('members'); setStatusFilter('ok')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-sky-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Socios al día</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-ok" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-emerald-600 font-medium mt-1">Cuota vigente y activa</p>
+                        </div>
+
+                        <!-- Por Vencer -->
+                        <div onclick="switchTab('members'); setStatusFilter('warning')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-amber-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Por vencer (≤ 5d)</span>
+                                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="clock" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-warning" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-amber-600 font-medium mt-1">Aviso preventivo Gmail</p>
+                        </div>
+
+                        <!-- Cuotas Vencidas -->
+                        <div onclick="switchTab('members'); setStatusFilter('expired')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-rose-300 transition-all cursor-pointer group">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pagos pendientes</span>
+                                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-expired" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                            <p class="text-xs text-rose-600 font-medium mt-1">Requieren renovación</p>
+                        </div>
+
+                        <!-- Recaudación del Mes -->
+                        <div class="bg-gradient-to-br from-sky-500 to-sky-600 p-5 rounded-2xl text-white shadow-sm shadow-sky-200">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-100">Ingresos del Mes</span>
+                                <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                                    <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
+                                </div>
+                            </div>
+                            <p id="kpi-revenue" class="text-3xl font-bold mt-3">$0</p>
+                            <p class="text-xs text-sky-100 mt-1">Actualizado en tiempo real</p>
+                        </div>
+                    </div>
+
+                    <!-- Alertas de Vencimiento y Pagos Pendientes (Panel de Acción Rápida) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Lista: Cuotas Vencidas (Pendientes de Pago) -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-rose-50/40">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    <h3 class="font-semibold text-slate-800">Avisos de Pagos Pendientes</h3>
+                                </div>
+                                <span id="badge-expired-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">0</span>
+                            </div>
+                            <div id="dashboard-expired-list" class="p-4 divide-y divide-slate-100 flex-1 overflow-y-auto max-h-80">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Lista: Próximos a Vencer -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                    <h3 class="font-semibold text-slate-800">Próximos a Vencer (Aviso Preventivo)</h3>
+                                </div>
+                                <span id="badge-warning-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">0</span>
+                            </div>
+                            <div id="dashboard-warning-list" class="p-4 divide-y divide-slate-100 flex-1 overflow-y-auto max-h-80">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista: Socios que dejaron de pagar (+10 días) - Seguimiento por WhatsApp Web -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                                <div>
+                                    <h3 class="font-semibold text-slate-800">Socios Inactivos / No Pagaron Más (+10 días vencidos)</h3>
+                                    <p class="text-xs text-slate-500">Escribiles directo por WhatsApp Web con un mensaje predeterminado para saber si pasó algo.</p>
+                                </div>
+                            </div>
+                            <span id="badge-inactive-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 self-start sm:self-center">0</span>
+                        </div>
+                        <div id="dashboard-inactive-list" class="p-4 divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 2: SOCIOS Y CUOTAS (CON FILTROS AMPLIADOS E INTUITIVOS) -->
+                <section id="view-members" class="hidden space-y-5">
+                    <!-- Panel Superior de Búsqueda Grande y Filtros -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+                        
+                        <!-- Fila 1: Buscador Grande + Selector de Plan -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                            <div class="lg:col-span-8">
+                                <label for="search-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    Buscar Socio Rápido
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-5 h-5 text-sky-500 absolute left-4 top-1/2 -translate-y-1/2"></i>
+                                    <input type="text" id="search-input" oninput="renderMembersTable()" placeholder="Escribí nombre, apellido, DNI o teléfono..." class="w-full pl-12 pr-10 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-base font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-100 focus:bg-white transition-all">
+                                    <button onclick="clearSearch()" id="clear-search-btn" class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60" title="Limpiar búsqueda">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-4">
+                                <label for="plan-filter" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    Filtrar por Plan / Actividad
+                                </label>
+                                <select id="plan-filter" onchange="renderMembersTable()" class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-sm font-semibold text-slate-700 focus:outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-100 focus:bg-white transition-all cursor-pointer">
+                                    <option value="all">Todos los planes activos</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Fila 2: Botones Grandes de Estado con Contadores -->
+                        <div>
+                            <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                                Filtrar por Estado de Cuota
+                            </span>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                                <button onclick="setStatusFilter('all')" id="filter-all" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-sky-500 text-white shadow-sm cursor-pointer">
+                                    <span>Todos</span>
+                                    <span id="count-filter-all" class="px-2 py-0.5 text-xs rounded-lg bg-white/20 text-white">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('ok')" id="filter-ok" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Al día</span>
+                                    <span id="count-filter-ok" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('warning')" id="filter-warning" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Por vencer</span>
+                                    <span id="count-filter-warning" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('expired')" id="filter-expired" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Vencidos</span>
+                                    <span id="count-filter-expired" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                                <button onclick="setStatusFilter('inactive')" id="filter-inactive" class="filter-pill flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200/80 cursor-pointer col-span-2 sm:col-span-1">
+                                    <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>Inactivos</span>
+                                    <span id="count-filter-inactive" class="px-2 py-0.5 text-xs rounded-lg bg-white text-slate-600">0</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabla de Socios -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                        <th class="py-3.5 px-5">Socio</th>
+                                        <th class="py-3.5 px-5">Plan</th>
+                                        <th class="py-3.5 px-5">Estado Cuota</th>
+                                        <th class="py-3.5 px-5">Vencimiento</th>
+                                        <th class="py-3.5 px-5">Rutina Asociada</th>
+                                        <th class="py-3.5 px-5 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="members-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Se llena dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 3: RUTINAS ASOCIADAS -->
+                <section id="view-routines" class="hidden space-y-6">
+                    <div class="bg-sky-50 border border-sky-100 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 bg-sky-500 text-white rounded-xl">
+                                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-slate-800 text-sm">Biblioteca de Rutinas Generales y Archivos Excel</h3>
+                                <p class="text-xs text-slate-600">Asigná una rutina general del gimnasio a cualquier socio o adjuntale un Excel personalizado.</p>
+                            </div>
+                        </div>
+                        <button onclick="switchTab('settings')" class="px-4 py-2 rounded-xl bg-white border border-sky-200 text-sky-700 hover:bg-sky-100/60 text-xs font-semibold transition-all cursor-pointer self-start sm:self-center">
+                            + Cargar Nuevo Excel General
+                        </button>
+                    </div>
+
+                    <!-- Biblioteca de Rutinas Generales del Gimnasio -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rutinas Generales Disponibles (Previsualizar Excel)</h4>
+                        <div id="general-routines-library" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- Asignación por Socio -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Rutina Asignada por Socio</h4>
+                        <div id="routines-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                            <!-- Tarjetas de rutinas por socio -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 4: CONTROL DE ACCESO (CHECK-IN) -->
+                <section id="view-checkin" class="hidden max-w-xl mx-auto space-y-6">
+                    <div class="bg-white p-8 rounded-3xl border border-slate-200/80 shadow-sm text-center space-y-5">
+                        <div class="w-16 h-16 rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center mx-auto">
+                            <i data-lucide="scan-line" class="w-8 h-8"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-800">Control de Ingreso a Sala</h3>
+                            <p class="text-sm text-slate-500 mt-1">Ingresá el DNI o nombre del socio para verificar el estado de su cuota</p>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input type="text" id="checkin-input" onkeyup="if(event.key==='Enter') checkMemberAccess()" placeholder="Ej: 36452189 o Lucas" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <button onclick="checkMemberAccess()" class="px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm transition-all shadow-sm cursor-pointer">
+                                Verificar
+                            </button>
+                        </div>
+
+                        <!-- Resultado del Check-in -->
+                        <div id="checkin-result" class="hidden p-5 rounded-2xl border text-left transition-all">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VISTA 5: CONFIGURACIÓN DE PLANES Y RUTINAS BASE -->
+                <section id="view-settings" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        
+                        <!-- Bloque 1: Gestión de Planes y Precios -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                                    <i data-lucide="tags" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base text-slate-800">Planes y Tarifas de AresGym</h3>
+                                    <p class="text-xs text-slate-500">Precios diferenciados para Efectivo y Transferencia.</p>
+                                </div>
+                            </div>
+
+                            <!-- Formulario rápido para agregar plan -->
+                            <form onsubmit="handleAddPlan(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Agregar Nuevo Plan</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <div class="sm:col-span-12">
+                                        <input type="text" id="cfg-plan-name" required placeholder="Nombre (Ej: Pase Estudiante)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-price" required min="0" placeholder="Efectivo ($)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-transfer" required min="0" placeholder="Transf. ($)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <input type="number" id="cfg-plan-days" required min="1" value="30" title="Duración en días" placeholder="Días" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition-all cursor-pointer">
+                                    + Agregar Plan a AresGym
+                                </button>
+                            </form>
+
+                            <!-- Listado de planes actuales -->
+                            <div id="settings-plans-list" class="divide-y divide-slate-100">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Bloque 2: Rutinas Generales en Excel -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base text-slate-800">Rutinas Generales en Excel</h3>
+                                    <p class="text-xs text-slate-500">Subí planillas Excel generales para asociar rápido a los clientes.</p>
+                                </div>
+                            </div>
+
+                            <!-- Formulario nueva plantilla Excel -->
+                            <form onsubmit="handleAddRoutineTemplate(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Nueva Rutina General (con archivo Excel)</p>
+                                <input type="text" id="cfg-routine-name" required placeholder="Nombre de la rutina (Ej: Musculación 4 Días - Intermedio)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Adjuntar archivo Excel (.xlsx, .xls, .csv) *</label>
+                                    <input type="file" id="cfg-routine-excel" accept=".xlsx,.xls,.csv" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 bg-white border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                                </div>
+                                <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition-all cursor-pointer">
+                                    + Guardar Rutina General
+                                </button>
+                            </form>
+
+                            <!-- Listado de plantillas -->
+                            <div id="settings-routines-list" class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                                <!-- Se llena dinámicamente -->
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL 1: ALTA DE NUEVO SOCIO -->
+    <div id="modal-new-member" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-sky-50 text-sky-600 rounded-xl">
+                        <i data-lucide="user-plus" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-lg text-slate-800">Alta de Nuevo Socio</h3>
+                </div>
+                <button onclick="closeModal('modal-new-member')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleNewMember(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre y Apellido *</label>
+                    <input type="text" id="new-name" required placeholder="Ej: Sofía Martínez" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">DNI *</label>
+                        <input type="text" id="new-dni" required placeholder="Ej: 38456123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono *</label>
+                        <input type="text" id="new-phone" required placeholder="Ej: 3496 551234" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Correo Electrónico (Gmail / Email) *</label>
+                    <input type="email" id="new-email" required placeholder="Ej: sofia.martinez@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Plan / Actividad</label>
+                        <select id="new-plan" onchange="updateNewMemberPricePreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <!-- Se llena dinámicamente -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Rutina General Asociada</label>
+                        <select id="new-routine-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <!-- Se llena dinámicamente -->
+                        </select>
+                    </div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200/70 p-3 rounded-xl space-y-2">
+                    <label class="block text-[11px] font-semibold text-slate-600">¿Es rutina personalizada? Subí su Excel propio (opcional):</label>
+                    <input type="file" id="new-custom-excel" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer">
+                </div>
+                <div class="bg-sky-50/70 border border-sky-100 p-3.5 rounded-xl space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="new-paid-now" checked onchange="updateNewMemberPricePreview()" class="w-4 h-4 text-sky-600 rounded focus:ring-sky-500">
+                            <label for="new-paid-now" class="text-xs font-semibold text-slate-700">Abona primera cuota hoy</label>
+                        </div>
+                        <span id="new-member-price-badge" class="text-sm font-bold text-sky-700 bg-white px-2.5 py-1 rounded-lg border border-sky-200">$43.000</span>
+                    </div>
+                    <div id="new-payment-method-box" class="grid grid-cols-2 gap-2 pt-1">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="new-pay-method" value="Efectivo" checked onchange="updateNewMemberPricePreview()" class="sr-only peer">
+                            <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all">
+                                💵 Efectivo
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="new-pay-method" value="Transferencia" onchange="updateNewMemberPricePreview()" class="sr-only peer">
+                            <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 peer-checked:border-sky-500 peer-checked:bg-sky-100/70 peer-checked:text-sky-800 transition-all">
+                                🏦 Transferencia
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-member')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm">Guardar Socio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: REGISTRAR PAGO DE CUOTA -->
+    <div id="modal-payment" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="banknote" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-lg text-slate-800">Registrar Pago de Cuota</h3>
+                </div>
+                <button onclick="closeModal('modal-payment')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handlePaymentSubmit(event)" class="space-y-4">
+                <input type="hidden" id="pay-member-id">
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+                    <p class="text-xs text-slate-500">Socio seleccionado</p>
+                    <p id="pay-member-name" class="font-bold text-slate-800 text-base mt-0.5">-</p>
+                    <p id="pay-member-status" class="text-xs mt-1">-</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Monto a Cobrar ($)</label>
+                        <input type="number" id="pay-amount" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Medio de Pago</label>
+                        <select id="pay-method" onchange="updatePaymentAmountByMethod()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <option value="Efectivo">Efectivo</option>
+                            <option value="Transferencia">Transferencia</option>
+                            <option value="Mercado Pago / QR">Mercado Pago / QR</option>
+                            <option value="Tarjeta Débito">Tarjeta Débito</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Extensión de Vigencia</label>
+                    <select id="pay-duration" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                        <option value="30">Mes Completo (+30 días)</option>
+                        <option value="21">3 Semanas (+21 días)</option>
+                        <option value="15">1/2 Mes (+15 días)</option>
+                        <option value="7">1 Semana (+7 días)</option>
+                        <option value="1">1 Día de Prueba (+1 día)</option>
+                    </select>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-payment')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm">Confirmar Cobro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ASOCIAR RUTINA GENERAL O PERSONALIZADA (EXCEL) -->
+    <div id="modal-routine" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-slate-800">Asociar Rutina en Excel</h3>
+                        <p id="routine-member-subtitle" class="text-xs text-slate-500">-</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-routine')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleRoutineSave(event)" class="space-y-4">
+                <input type="hidden" id="routine-member-id">
+                
+                <!-- Selector de Tipo: General vs Personalizada -->
+                <div class="grid grid-cols-2 gap-2.5 bg-slate-100 p-1.5 rounded-2xl">
+                    <button type="button" id="btn-mode-general" onclick="setRoutineMode('general')" class="py-2 px-3 rounded-xl text-xs font-bold transition-all bg-white text-sky-700 shadow-2xs cursor-pointer">
+                        Rutina General del Gym
+                    </button>
+                    <button type="button" id="btn-mode-custom" onclick="setRoutineMode('custom')" class="py-2 px-3 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-800 cursor-pointer">
+                        Personalizada (Subir Excel)
+                    </button>
+                </div>
+
+                <!-- Bloque Modo General -->
+                <div id="routine-mode-general-box" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Seleccionar Rutina General</label>
+                        <select id="routine-general-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                            <!-- Se llena dinámicamente -->
+                        </select>
+                    </div>
+                    <button type="button" onclick="previewSelectedGeneralRoutine()" class="w-full py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                        <span>Previsualizar Excel de esta Rutina</span>
+                    </button>
+                </div>
+
+                <!-- Bloque Modo Personalizada -->
+                <div id="routine-mode-custom-box" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de la Rutina Personalizada</label>
+                        <input type="text" id="routine-custom-title" placeholder="Ej: Rehabilitación Rodilla + Tren Superior" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Subir Archivo Excel del Cliente (.xlsx, .xls, .csv)</label>
+                        <input type="file" id="routine-custom-file" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 bg-slate-50 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                        <p id="routine-current-file-label" class="text-[11px] text-slate-500 mt-1.5"></p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-routine')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cerrar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm">Guardar Asociación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: PREVISUALIZADOR DE EXCEL (.XLSX / PLANILLA) -->
+    <div id="modal-excel-preview" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-4xl w-full p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 id="excel-preview-title" class="font-bold text-base sm:text-lg text-slate-800">Vista Previa de Rutina</h3>
+                            <span id="excel-preview-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-sky-50 text-sky-700 border border-sky-200">General</span>
+                        </div>
+                        <p id="excel-preview-filename" class="text-xs text-slate-500 font-mono">rutina.xlsx</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadCurrentExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Descargar Excel</span>
+                    </button>
+                    <button onclick="closeModal('modal-excel-preview')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pestañas de Hojas del Excel -->
+            <div id="excel-sheet-tabs" class="flex items-center gap-2 overflow-x-auto pb-1">
+                <!-- Se llenan dinámicamente si hay varias hojas -->
+            </div>
+
+            <!-- Tabla Estilo Planilla de Cálculo -->
+            <div class="flex-1 overflow-auto border border-slate-200 rounded-2xl bg-slate-50/50">
+                <table id="excel-preview-table" class="w-full text-left border-collapse text-xs">
+                    <!-- Se llena dinámicamente con SheetJS -->
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: REGISTRO DE ENVÍO AUTOMÁTICO POR GMAIL -->
+    <div id="modal-gmail-log" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-sky-50 text-sky-600 rounded-xl">
+                        <i data-lucide="mail-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-slate-800">Reporte de Avisos Gmail</h3>
+                        <p class="text-xs text-slate-500">Ejecución automática del día • AresGym</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-gmail-log')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="gmail-log-content" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                <!-- Se llena dinámicamente -->
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="closeModal('modal-gmail-log')" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST / NOTIFICACIÓN FLOTANTE -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center gap-3 text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <i data-lucide="check-circle" class="w-5 h-5 text-sky-400"></i>
+        <span id="toast-message">Acción realizada</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN DINÁMICA (PLANES REALES DE ARESGYM Y RUTINAS EXCEL)
+        // ==========================================
+        let gymPlans = [
+            { id: 'p1', name: 'Mes de Musculación', price: 43000, transferPrice: 46000, days: 30 },
+            { id: 'p2', name: '3 Semanas de Musculación', price: 33000, transferPrice: 36000, days: 21 },
+            { id: 'p3', name: '1/2 Mes de Musculación', price: 26000, transferPrice: 29000, days: 15 },
+            { id: 'p4', name: '1 Semana de Musculación', price: 18000, transferPrice: 20000, days: 7 },
+            { id: 'p5', name: '1 Día de Prueba Sin Costo', price: 0, transferPrice: 0, days: 1 }
+        ];
+
+        // Rutinas generales del gimnasio con datos estructurados tipo hoja de cálculo Excel
+        let routineTemplates = [
+            {
+                id: 'r1',
+                title: 'Musculación Inicial (Full Body 3 Días)',
+                fileName: 'AresGym_Inicial_FullBody.xlsx',
+                sheets: {
+                    'Día 1 - General': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso', 'Observaciones'],
+                        ['Entrada en calor (Cinta / Bici)', '1', '10 min', '-', 'Ritmo suave'],
+                        ['Sentadilla Copa con Mancuerna', '3', '12', '60 seg', 'Espalda recta'],
+                        ['Press de Pecho en Máquina', '3', '12', '60 seg', 'Controlar bajada'],
+                        ['Jalón al Pecho en Polea', '3', '12', '60 seg', 'Agarre prono'],
+                        ['Vuelos Laterales con Mancuernas', '3', '15', '45 seg', 'Sin balanceo'],
+                        ['Plancha Abdominal', '3', '30 seg', '45 seg', 'Activar zona media']
+                    ],
+                    'Día 2 - Tren Inferior/Core': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso', 'Observaciones'],
+                        ['Prensa 45°', '3', '12', '90 seg', 'Pies ancho de hombros'],
+                        ['Sillón de Cuádriceps', '3', '15', '60 seg', 'Pausa 1 seg arriba'],
+                        ['Camilla Femoral', '3', '12', '60 seg', 'Controlado'],
+                        ['Gemelos Parado', '4', '15', '45 seg', 'Rango completo'],
+                        ['Crunch Abdominal', '3', '20', '45 seg', '-']
+                    ]
+                }
+            },
+            {
+                id: 'r2',
+                title: 'Hipertrofia Torso / Pierna (4 Días)',
+                fileName: 'AresGym_Hipertrofia_TorsoPierna.xlsx',
+                sheets: {
+                    'Torso A': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'RIR', 'Descanso'],
+                        ['Press Banca Plano con Barra', '4', '8 - 10', '2', '2 min'],
+                        ['Remo con Barra T / Pecho Apoyado', '4', '10', '2', '90 seg'],
+                        ['Press Inclinado con Mancuernas', '3', '10 - 12', '1', '90 seg'],
+                        ['Jalón al Pecho Agarre Neutro', '3', '12', '1', '90 seg'],
+                        ['Vuelos Laterales en Polea', '4', '15', '0', '60 seg'],
+                        ['Curl Bíceps Barra W + Extensión Tríceps', '3', '12 + 12', '1', '60 seg']
+                    ],
+                    'Pierna A': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'RIR', 'Descanso'],
+                        ['Sentadilla Libre con Barra', '4', '6 - 8', '2', '2.5 min'],
+                        ['Peso Muerto Rumano', '4', '8 - 10', '2', '2 min'],
+                        ['Prensa 45°', '3', '12', '1', '90 seg'],
+                        ['Camilla Femoral Tumbado', '3', '12 - 15', '1', '60 seg'],
+                        ['Elevación de Talones Sentado', '4', '15', '1', '60 seg']
+                    ]
+                }
+            },
+            {
+                id: 'r3',
+                title: 'Push / Pull / Legs (Intermedio - Avanzado)',
+                fileName: 'AresGym_PPL_Avanzado.xlsx',
+                sheets: {
+                    'Push (Empuje)': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso'],
+                        ['Press Banca Plano', '4', '6 - 8', '2 min'],
+                        ['Press Militar Mancuernas', '3', '8 - 10', '90 seg'],
+                        ['Aperturas en Pecho Deck', '3', '12 - 15', '60 seg'],
+                        ['Vuelos Laterales Mancuernas', '4', '15', '45 seg'],
+                        ['Fondos en Paralelas / Tríceps Polea', '3', '12', '60 seg']
+                    ],
+                    'Pull (Tirón)': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso'],
+                        ['Dominadas Lastradas o Asistidas', '4', '8', '2 min'],
+                        ['Remo en Polea Baja', '4', '10 - 12', '90 seg'],
+                        ['Pull Over en Polea Alta', '3', '12 - 15', '60 seg'],
+                        ['Face Pull', '3', '15', '45 seg'],
+                        ['Curl Martillo con Mancuernas', '3', '12', '60 seg']
+                    ],
+                    'Legs (Piernas)': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso'],
+                        ['Sentadilla Trasera', '4', '8', '2 min'],
+                        ['Hip Thrust con Barra', '4', '10', '90 seg'],
+                        ['Estocadas Búlgaras', '3', '10 c/u', '90 seg'],
+                        ['Sillón Cuádriceps', '3', '15', '60 seg']
+                    ]
+                }
+            },
+            {
+                id: 'r4',
+                title: 'Tonificación y Glúteos (3 Días)',
+                fileName: 'AresGym_Gluteos_Tonificacion.xlsx',
+                sheets: {
+                    'Rutina Base': [
+                        ['Ejercicio', 'Series', 'Repeticiones', 'Descanso', 'Notas'],
+                        ['Hip Thrust con Barra', '4', '12', '90 seg', 'Pausa 2 seg arriba'],
+                        ['Sentadilla Sumo con Mancuerna', '4', '12', '90 seg', 'Bajar profundo'],
+                        ['Patada de Glúteo en Polea', '3', '15 c/u', '45 seg', 'Sin arquear lumbar'],
+                        ['Abducciones en Máquina', '3', '20', '45 seg', 'Controlado'],
+                        ['Remo Bajo + Press Hombros', '3', '12', '60 seg', 'Tren superior'],
+                        ['Caminata Inclinada en Cinta', '1', '15 min', '-', 'Inclinación 8%']
+                    ]
+                }
+            }
+        ];
+
+        function getPlanPrice(planName, isTransfer = false) {
+            const found = gymPlans.find(p => p.name === planName);
+            if (!found) return 43000;
+            return isTransfer ? (found.transferPrice ?? found.price) : found.price;
+        }
+
+        function getPlanDays(planName) {
+            const found = gymPlans.find(p => p.name === planName);
+            return found ? found.days : 30;
+        }
+
+        // Función auxiliar para calcular fechas relativas a hoy
+        function getRelativeDate(daysOffset) {
+            const date = new Date();
+            date.setDate(date.getDate() + daysOffset);
+            return date.toISOString().split('T')[0];
+        }
+
+        let members = [
+            {
+                id: 1,
+                name: "Lucas Fernández",
+                dni: "36452189",
+                phone: "3496 441122",
+                email: "lucas.fernandez@gmail.com",
+                plan: "Mes de Musculación",
+                dueDate: getRelativeDate(18),
+                mailSent: false,
+                routineType: "general",
+                routineTemplateId: "r3",
+                routineTitle: "Push / Pull / Legs (Intermedio - Avanzado)",
+                customExcel: null
+            },
+            {
+                id: 2,
+                name: "Valentina Gómez",
+                dni: "39874512",
+                phone: "3496 523344",
+                email: "valen.gomez98@gmail.com",
+                plan: "Mes de Musculación",
+                dueDate: getRelativeDate(2),
+                mailSent: true,
+                routineType: "general",
+                routineTemplateId: "r4",
+                routineTitle: "Tonificación y Glúteos (3 Días)",
+                customExcel: null
+            },
+            {
+                id: 3,
+                name: "Martín Rodríguez",
+                dni: "32145987",
+                phone: "3496 619988",
+                email: "martin.rodri@gmail.com",
+                plan: "3 Semanas de Musculación",
+                dueDate: getRelativeDate(-4),
+                mailSent: true,
+                routineType: "custom",
+                routineTemplateId: null,
+                routineTitle: "Personalizada - Fuerza y Postura",
+                customExcel: {
+                    fileName: "Martin_Rodriguez_Personalizada.xlsx",
+                    sheets: {
+                        "Plan Personalizado": [
+                            ["Ejercicio", "Series", "Repeticiones", "Carga Sugerida", "Notas Médicas"],
+                            ["Press Plano Mancuernas", "4", "8", "22 kg c/u", "Cuidar hombro izquierdo"],
+                            ["Remo Unilateral Mancuerna", "4", "10", "24 kg", "Espalda neutra"],
+                            ["Sentadilla Búlgara", "3", "10 c/u", "12 kg", "Sin impacto"],
+                            ["Pallof Press en Polea", "3", "12 c/u", "15 kg", "Estabilidad core"]
+                        ]
+                    }
+                }
+            },
+            {
+                id: 4,
+                name: "Camila Benítez",
+                dni: "41236547",
+                phone: "3496 407788",
+                email: "cami.benitez@gmail.com",
+                plan: "1/2 Mes de Musculación",
+                dueDate: getRelativeDate(12),
+                mailSent: false,
+                routineType: "general",
+                routineTemplateId: "r1",
+                routineTitle: "Musculación Inicial (Full Body 3 Días)",
+                customExcel: null
+            },
+            {
+                id: 5,
+                name: "Diego Sosa",
+                dni: "29876543",
+                phone: "3496 556677",
+                email: "diegososa.sf@gmail.com",
+                plan: "1 Semana de Musculación",
+                dueDate: getRelativeDate(4),
+                mailSent: false,
+                routineType: "general",
+                routineTemplateId: "r2",
+                routineTitle: "Hipertrofia Torso / Pierna (4 Días)",
+                customExcel: null
+            },
+            {
+                id: 6,
+                name: "Agustina Peralta",
+                dni: "37654321",
+                phone: "3496 489900",
+                email: "agus.peralta@gmail.com",
+                plan: "Mes de Musculación",
+                dueDate: getRelativeDate(-14),
+                mailSent: true,
+                routineType: "general",
+                routineTemplateId: "r1",
+                routineTitle: "Musculación Inicial (Full Body 3 Días)",
+                customExcel: null
+            },
+            {
+                id: 7,
+                name: "Federico Alvarez",
+                dni: "34112233",
+                phone: "3496 512233",
+                email: "fede.alvarez@gmail.com",
+                plan: "Mes de Musculación",
+                dueDate: getRelativeDate(-25),
+                mailSent: true,
+                routineType: "general",
+                routineTemplateId: "r2",
+                routineTitle: "Hipertrofia Torso / Pierna (4 Días)",
+                customExcel: null
+            }
+        ];
+
+        let monthlyRevenue = 258000;
+        let currentStatusFilter = 'all';
+        let currentPreviewData = null;
+        let currentRoutineModalMode = 'general';
+
+        // ==========================================
+        // LÓGICA DE ESTADOS Y FECHAS
+        // ==========================================
+        function normalizeText(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function getMemberStatus(dueDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const due = new Date(dueDateStr + 'T00:00:00');
+            const diffTime = due - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays < -10) {
+                return {
+                    code: 'inactive',
+                    label: `No pagó más (${Math.abs(diffDays)}d)`,
+                    shortLabel: `Inactivo (${Math.abs(diffDays)}d)`,
+                    days: diffDays,
+                    badgeClass: 'bg-slate-200/80 text-slate-700 border-slate-300',
+                    dotClass: 'bg-slate-600'
+                };
+            } else if (diffDays < 0) {
+                return {
+                    code: 'expired',
+                    label: `Vencida hace ${Math.abs(diffDays)} día(s)`,
+                    shortLabel: `Vencida (${Math.abs(diffDays)}d)`,
+                    days: diffDays,
+                    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+                    dotClass: 'bg-rose-500'
+                };
+            } else if (diffDays <= 5) {
+                return {
+                    code: 'warning',
+                    label: diffDays === 0 ? 'Vence hoy' : `Vence en ${diffDays} día(s)`,
+                    shortLabel: diffDays === 0 ? 'Hoy' : `En ${diffDays}d`,
+                    days: diffDays,
+                    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+                    dotClass: 'bg-amber-500'
+                };
+            } else {
+                return {
+                    code: 'ok',
+                    label: 'Al día (Bien)',
+                    shortLabel: 'Al día',
+                    days: diffDays,
+                    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    dotClass: 'bg-emerald-500'
+                };
+            }
+        }
+
+        function formatDateES(dateStr) {
+            const [y, m, d] = dateStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function getWhatsAppFollowUpUrl(member) {
+            const cleanDigits = member.phone.replace(/\D/g, '');
+            const waPhone = cleanDigits.startsWith('54') ? cleanDigits : `549${cleanDigits}`;
+            const firstName = member.name.split(' ')[0];
+            const message = `Hola ${firstName}, ¿cómo estás? Te escribimos de AresGym 😊 Notamos que hace un tiempito venció tu cuota y queríamos saber si pasó algo o si necesitas una mano para retomar el entrenamiento. ¡Cuando quieras te esperamos!`;
+            return `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+        }
+
+        // ==========================================
+        // NAVEGACIÓN ENTRE PESTAÑAS
+        // ==========================================
+        function switchTab(tabName) {
+            ['dashboard', 'members', 'routines', 'checkin', 'settings'].forEach(view => {
+                document.getElementById(`view-${view}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${view}`);
+                btn.classList.remove('bg-sky-50', 'text-sky-600');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-50');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('bg-sky-50', 'text-sky-600');
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
+
+            const titles = {
+                dashboard: 'Resumen General',
+                members: 'Socios y Control de Cuotas',
+                routines: 'Rutinas Asociadas (Excel)',
+                checkin: 'Control de Acceso en Recepción',
+                settings: 'Planes, Tarifas y Rutinas Base'
+            };
+            document.getElementById('page-title').textContent = titles[tabName];
+        }
+
+        // ==========================================
+        // RENDERIZADO DEL DASHBOARD
+        // ==========================================
+        function renderDashboard() {
+            let countOk = 0;
+            let countWarning = 0;
+            let countExpired = 0;
+            let countInactive = 0;
+
+            const expiredListEl = document.getElementById('dashboard-expired-list');
+            const warningListEl = document.getElementById('dashboard-warning-list');
+            const inactiveListEl = document.getElementById('dashboard-inactive-list');
+
+            expiredListEl.innerHTML = '';
+            warningListEl.innerHTML = '';
+            inactiveListEl.innerHTML = '';
+
+            members.forEach(m => {
+                const status = getMemberStatus(m.dueDate);
+                if (status.code === 'ok') countOk++;
+                if (status.code === 'warning') {
+                    countWarning++;
+                    warningListEl.innerHTML += createAlertRowHTML(m, status, 'warning');
+                }
+                if (status.code === 'expired') {
+                    countExpired++;
+                    expiredListEl.innerHTML += createAlertRowHTML(m, status, 'expired');
+                }
+                if (status.code === 'inactive') {
+                    countInactive++;
+                    inactiveListEl.innerHTML += createInactiveRowHTML(m, status);
+                }
+            });
+
+            if (countExpired === 0) {
+                expiredListEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">¡Excelente! No hay cuotas vencidas recientes.</p>`;
+            }
+            if (countWarning === 0) {
+                warningListEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">No hay socios próximos a vencer en los siguientes 5 días.</p>`;
+            }
+            if (countInactive === 0) {
+                inactiveListEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">No hay socios inactivos con más de 10 días de atraso.</p>`;
+            }
+
+            document.getElementById('kpi-ok').textContent = countOk;
+            document.getElementById('kpi-warning').textContent = countWarning;
+            document.getElementById('kpi-expired').textContent = countExpired;
+            document.getElementById('kpi-revenue').textContent = `$${monthlyRevenue.toLocaleString('es-AR')}`;
+            document.getElementById('badge-expired-count').textContent = countExpired;
+            document.getElementById('badge-warning-count').textContent = countWarning;
+            document.getElementById('badge-inactive-count').textContent = countInactive;
+
+            lucide.createIcons();
+        }
+
+        function createAlertRowHTML(member, status, type) {
+            const isExpired = type === 'expired';
+            const mailStatusHTML = member.mailSent
+                ? `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md"><i data-lucide="check" class="w-3 h-3"></i> Mail enviado</span>`
+                : `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md"><i data-lucide="clock" class="w-3 h-3"></i> Mail pendiente</span>`;
+
+            const gmailSubject = encodeURIComponent(`AresGym - Recordatorio de vencimiento de cuota (${member.plan})`);
+            const gmailBody = encodeURIComponent(`Hola ${member.name.split(' ')[0]},\n\nTe escribimos desde AresGym para recordarte que tu cuota del plan "${member.plan}" ${isExpired ? 'venció' : 'vence'} el ${formatDateES(member.dueDate)}.\n\n¡Te esperamos para seguir entrenando!\nSaludos,\nEquipo AresGym.`);
+            const gmailWebUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(member.email)}&su=${gmailSubject}&body=${gmailBody}`;
+
+            return `
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="font-semibold text-sm text-slate-800 truncate">${member.name}</p>
+                            ${mailStatusHTML}
+                        </div>
+                        <p class="text-xs text-slate-500 truncate">${member.email} • <span class="${isExpired ? 'text-rose-600 font-medium' : 'text-amber-600 font-medium'}">${status.label}</span></p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <a href="${gmailWebUrl}" target="_blank" onclick="markMailSent(${member.id})" title="Enviar aviso por Gmail" class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 transition-colors">
+                            <i data-lucide="mail" class="w-4 h-4"></i>
+                        </a>
+                        <button onclick="openPaymentModal(${member.id})" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-colors">
+                            Cobrar
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function createInactiveRowHTML(member, status) {
+            const waUrl = getWhatsAppFollowUpUrl(member);
+            return `
+                <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="font-semibold text-sm text-slate-800">${member.name}</p>
+                            <span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-600">${member.plan}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Último vencimiento: <span class="font-medium text-slate-700">${formatDateES(member.dueDate)}</span> (${status.label}) • Tel: ${member.phone}</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <a href="${waUrl}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-2xs transition-colors">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            <span>Preguntar por WhatsApp</span>
+                        </a>
+                        <button onclick="openPaymentModal(${member.id})" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition-colors">
+                            Renovar
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function markMailSent(memberId) {
+            const member = members.find(m => m.id === memberId);
+            if (member) {
+                member.mailSent = true;
+                renderDashboard();
+                showToast(`Aviso por Gmail registrado para ${member.name}`);
+            }
+        }
+
+        function toggleAutoGmail() {
+            const isChecked = document.getElementById('toggle-auto-gmail').checked;
+            const badge = document.getElementById('auto-mail-badge');
+            if (isChecked) {
+                badge.textContent = 'Activo (09:00 hs)';
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200';
+                showToast('Envío automático por Gmail activado');
+            } else {
+                badge.textContent = 'Pausado';
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-500 border border-slate-200';
+                showToast('Envío automático por Gmail pausado');
+            }
+        }
+
+        function runAutoGmailBatch() {
+            const isAutoEnabled = document.getElementById('toggle-auto-gmail').checked;
+            if (!isAutoEnabled) {
+                showToast('Activá primero el interruptor de envío automático');
+                return;
+            }
+
+            const logContainer = document.getElementById('gmail-log-content');
+            logContainer.innerHTML = '';
+            let processedCount = 0;
+
+            members.forEach(m => {
+                const status = getMemberStatus(m.dueDate);
+                if (status.code === 'warning' || status.code === 'expired') {
+                    m.mailSent = true;
+                    processedCount++;
+                    const isExpired = status.code === 'expired';
+                    logContainer.innerHTML += `
+                        <div class="p-3.5 rounded-2xl border ${isExpired ? 'bg-rose-50/40 border-rose-100' : 'bg-amber-50/40 border-amber-100'} text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-slate-800">${m.name}</span>
+                                <span class="font-semibold ${isExpired ? 'text-rose-600' : 'text-amber-600'}">${status.shortLabel}</span>
+                            </div>
+                            <p class="text-slate-500">Para: <span class="font-mono text-slate-700">${m.email}</span></p>
+                            <p class="text-slate-600 italic pt-1">"Hola ${m.name.split(' ')[0]}, te recordamos de AresGym que tu cuota ${isExpired ? 'venció' : 'vence'} el ${formatDateES(m.dueDate)}."</p>
+                        </div>
+                    `;
+                }
+            });
+
+            if (processedCount === 0) {
+                logContainer.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">No hay socios próximos a vencer o vencidos para notificar hoy.</p>`;
+            }
+
+            renderDashboard();
+            openModal('modal-gmail-log');
+        }
+
+        // ==========================================
+        // RENDERIZADO DE TABLA DE SOCIOS Y FILTROS
+        // ==========================================
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            input.focus();
+            renderMembersTable();
+        }
+
+        function setStatusFilter(status) {
+            currentStatusFilter = status;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-white', 'shadow-sm');
+                btn.classList.add('bg-slate-100', 'text-slate-700', 'hover:bg-slate-200/80');
+                const badge = btn.querySelector('span:last-child');
+                if (badge) {
+                    badge.classList.remove('bg-white/20', 'text-white');
+                    badge.classList.add('bg-white', 'text-slate-600');
+                }
+            });
+            const activePill = document.getElementById(`filter-${status}`);
+            activePill.classList.remove('bg-slate-100', 'text-slate-700', 'hover:bg-slate-200/80');
+            activePill.classList.add('bg-sky-500', 'text-white', 'shadow-sm');
+            const activeBadge = activePill.querySelector('span:last-child');
+            if (activeBadge) {
+                activeBadge.classList.remove('bg-white', 'text-slate-600');
+                activeBadge.classList.add('bg-white/20', 'text-white');
+            }
+
+            renderMembersTable();
+        }
+
+        function renderMembersTable() {
+            const tbody = document.getElementById('members-table-body');
+            const searchInput = document.getElementById('search-input');
+            const rawSearch = searchInput.value;
+            const searchQuery = normalizeText(rawSearch);
+            const planFilter = document.getElementById('plan-filter').value;
+
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (clearBtn) {
+                if (rawSearch.trim().length > 0) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
+            }
+
+            const counts = { all: members.length, ok: 0, warning: 0, expired: 0, inactive: 0 };
+            members.forEach(m => {
+                const st = getMemberStatus(m.dueDate);
+                if (counts[st.code] !== undefined) counts[st.code]++;
+            });
+            document.getElementById('count-filter-all').textContent = counts.all;
+            document.getElementById('count-filter-ok').textContent = counts.ok;
+            document.getElementById('count-filter-warning').textContent = counts.warning;
+            document.getElementById('count-filter-expired').textContent = counts.expired;
+            document.getElementById('count-filter-inactive').textContent = counts.inactive;
+
+            tbody.innerHTML = '';
+
+            const filtered = members.filter(m => {
+                const status = getMemberStatus(m.dueDate);
+                const matchesStatus = currentStatusFilter === 'all' || status.code === currentStatusFilter;
+                const matchesPlan = planFilter === 'all' || m.plan === planFilter;
+                const cleanPhone = m.phone.replace(/\s+/g, '');
+                const matchesSearch = normalizeText(m.name).includes(searchQuery) ||
+                                      normalizeText(m.dni).includes(searchQuery) ||
+                                      cleanPhone.includes(searchQuery.replace(/\s+/g, ''));
+                return matchesStatus && matchesPlan && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-400 text-sm">
+                            No se encontraron socios con los filtros seleccionados.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            filtered.forEach(m => {
+                const status = getMemberStatus(m.dueDate);
+                const waUrl = getWhatsAppFollowUpUrl(m);
+                const showWaBtn = status.code === 'expired' || status.code === 'inactive';
+                const isCustom = m.routineType === 'custom';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-sky-50/30 transition-colors">
+                        <td class="py-3.5 px-5">
+                            <div class="font-semibold text-slate-800">${m.name}</div>
+                            <div class="text-xs text-slate-400">DNI: ${m.dni} • Tel: ${m.phone}</div>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">${m.plan}</span>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${status.badgeClass}">
+                                <span class="w-1.5 h-1.5 rounded-full ${status.dotClass}"></span>
+                                ${status.label}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-5 text-xs font-medium text-slate-600">
+                            ${formatDateES(m.dueDate)}
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="previewMemberExcel(${m.id})" title="Previsualizar planilla Excel" class="inline-flex items-center gap-1.5 text-xs font-medium ${isCustom ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200' : 'text-sky-700 bg-sky-50 hover:bg-sky-100'} px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer">
+                                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                                    <span class="truncate max-w-[145px]">${m.routineTitle}</span>
+                                </button>
+                                <button onclick="openRoutineModal(${m.id})" title="Cambiar rutina general o subir Excel personalizado" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-slate-100 transition-colors cursor-pointer">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-5 text-right">
+                            <div class="flex items-center justify-end gap-2">
+                                ${showWaBtn ? `
+                                <a href="${waUrl}" target="_blank" title="Abrir WhatsApp Web con mensaje de seguimiento" class="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 transition-all">
+                                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                </a>` : ''}
+                                <button onclick="openPaymentModal(${m.id})" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer">
+                                    Registrar Pago
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // RENDERIZADO DE RUTINAS (GENERALES Y POR SOCIO)
+        // ==========================================
+        function renderRoutinesGrid() {
+            // 1. Biblioteca de rutinas generales
+            const libGrid = document.getElementById('general-routines-library');
+            libGrid.innerHTML = '';
+
+            routineTemplates.forEach(tpl => {
+                const sheetCount = Object.keys(tpl.sheets).length;
+                libGrid.innerHTML += `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col justify-between space-y-3 hover:border-emerald-300 transition-all">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-sky-50 text-sky-700">General</span>
+                                <span class="text-[11px] text-slate-400">${sheetCount} hoja(s)</span>
+                            </div>
+                            <h5 class="font-bold text-sm text-slate-800 mt-2 line-clamp-2">${tpl.title}</h5>
+                            <p class="text-[11px] text-slate-400 font-mono truncate mt-1">${tpl.fileName}</p>
+                        </div>
+                        <button onclick="previewTemplateExcel('${tpl.id}')" class="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            <span>Previsualizar Excel</span>
+                        </button>
+                    </div>
+                `;
+            });
+
+            // 2. Rutina asociada a cada socio
+            const grid = document.getElementById('routines-grid');
+            grid.innerHTML = '';
+
+            members.forEach(m => {
+                const isCustom = m.routineType === 'custom';
+                const fileName = getMemberExcelData(m)?.fileName || 'rutina.xlsx';
+
+                grid.innerHTML += `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h4 class="font-bold text-slate-800">${m.name}</h4>
+                                    <span class="text-xs text-slate-400">${m.plan}</span>
+                                </div>
+                                <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg ${isCustom ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700'}">
+                                    ${isCustom ? 'Personalizada' : 'General'}
+                                </span>
+                            </div>
+                            <div class="mt-3 pt-3 border-t border-slate-100 space-y-1">
+                                <p class="text-xs font-bold text-slate-800">${m.routineTitle}</p>
+                                <p class="text-[11px] text-slate-500 font-mono flex items-center gap-1.5">
+                                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                    <span class="truncate">${fileName}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="previewMemberExcel(${m.id})" class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                <span>Ver Excel</span>
+                            </button>
+                            <button onclick="openRoutineModal(${m.id})" class="py-2 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer">
+                                Cambiar / Subir
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // LECTURA Y PREVISUALIZACIÓN DE EXCEL (.XLSX)
+        // ==========================================
+        function parseExcelFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        const data = new Uint8Array(evt.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const sheets = {};
+                        workbook.SheetNames.forEach(sheetName => {
+                            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '' });
+                            // Filtramos filas completamente vacías
+                            const cleanRows = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+                            sheets[sheetName] = cleanRows.length > 0 ? cleanRows : [['Planilla vacía']];
+                        });
+                        resolve({ fileName: file.name, sheets });
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function getMemberExcelData(member) {
+            if (member.routineType === 'custom' && member.customExcel) {
+                return {
+                    title: member.routineTitle,
+                    typeLabel: `Personalizada (${member.name})`,
+                    fileName: member.customExcel.fileName,
+                    sheets: member.customExcel.sheets
+                };
+            }
+            const tpl = routineTemplates.find(r => r.id === member.routineTemplateId) || routineTemplates[0];
+            if (!tpl) return null;
+            return {
+                title: tpl.title,
+                typeLabel: `Rutina General • ${member.name}`,
+                fileName: tpl.fileName,
+                sheets: tpl.sheets
+            };
+        }
+
+        function previewMemberExcel(memberId) {
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+            const excelData = getMemberExcelData(member);
+            if (!excelData) {
+                showToast('No hay planilla Excel asociada');
+                return;
+            }
+            openExcelPreviewModal(excelData);
+        }
+
+        function previewTemplateExcel(templateId) {
+            const tpl = routineTemplates.find(r => r.id === templateId);
+            if (!tpl) return;
+            openExcelPreviewModal({
+                title: tpl.title,
+                typeLabel: 'Rutina General AresGym',
+                fileName: tpl.fileName,
+                sheets: tpl.sheets
+            });
+        }
+
+        function previewSelectedGeneralRoutine() {
+            const tplId = document.getElementById('routine-general-select').value;
+            previewTemplateExcel(tplId);
+        }
+
+        function openExcelPreviewModal(excelData) {
+            currentPreviewData = excelData;
+            document.getElementById('excel-preview-title').textContent = excelData.title;
+            document.getElementById('excel-preview-badge').textContent = excelData.typeLabel;
+            document.getElementById('excel-preview-filename').textContent = excelData.fileName;
+
+            const sheetNames = Object.keys(excelData.sheets);
+            const tabsContainer = document.getElementById('excel-sheet-tabs');
+            tabsContainer.innerHTML = '';
+
+            sheetNames.forEach((name, idx) => {
+                tabsContainer.innerHTML += `
+                    <button type="button" onclick="renderExcelSheet('${name.replace(/'/g, "\\'")}')" id="excel-tab-${idx}" data-sheet="${name}" class="excel-sheet-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${idx === 0 ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                        ${name}
+                    </button>
+                `;
+            });
+
+            if (sheetNames.length > 0) {
+                renderExcelSheet(sheetNames[0]);
+            }
+
+            openModal('modal-excel-preview');
+            lucide.createIcons();
+        }
+
+        function renderExcelSheet(sheetName) {
+            if (!currentPreviewData || !currentPreviewData.sheets[sheetName]) return;
+
+            document.querySelectorAll('.excel-sheet-tab').forEach(btn => {
+                if (btn.getAttribute('data-sheet') === sheetName) {
+                    btn.className = 'excel-sheet-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer bg-emerald-600 text-white shadow-2xs';
+                } else {
+                    btn.className = 'excel-sheet-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200';
+                }
+            });
+
+            const rows = currentPreviewData.sheets[sheetName];
+            const table = document.getElementById('excel-preview-table');
+            let html = '';
+
+            rows.forEach((row, rIdx) => {
+                if (rIdx === 0) {
+                    html += `<thead><tr class="bg-emerald-700 text-white font-semibold">`;
+                    html += `<th class="py-2.5 px-3 border-r border-emerald-600 w-10 text-center text-[10px] opacity-80">#</th>`;
+                    row.forEach(cell => {
+                        html += `<th class="py-2.5 px-4 border-r border-emerald-600 whitespace-nowrap">${cell ?? ''}</th>`;
+                    });
+                    html += `</tr></thead><tbody>`;
+                } else {
+                    html += `<tr class="border-b border-slate-200 ${rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} hover:bg-sky-50/50">`;
+                    html += `<td class="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-[11px] text-slate-400 bg-slate-100/70">${rIdx}</td>`;
+                    row.forEach((cell, cIdx) => {
+                        html += `<td class="py-2.5 px-4 border-r border-slate-200 ${cIdx === 0 ? 'font-semibold text-slate-800' : 'text-slate-600'}">${cell ?? ''}</td>`;
+                    });
+                    html += `</tr>`;
+                }
+            });
+            html += `</tbody>`;
+            table.innerHTML = html;
+        }
+
+        function downloadCurrentExcel() {
+            if (!currentPreviewData) return;
+            const wb = XLSX.utils.book_new();
+            Object.entries(currentPreviewData.sheets).forEach(([sheetName, rows]) => {
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+            });
+            const outName = currentPreviewData.fileName.endsWith('.xlsx') ? currentPreviewData.fileName : `${currentPreviewData.fileName}.xlsx`;
+            XLSX.writeFile(wb, outName);
+            showToast(`Descargando ${outName}`);
+        }
+
+        // ==========================================
+        // MODALES Y FORMULARIOS
+        // ==========================================
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Alta de Socio
+        function updateNewMemberPricePreview() {
+            const planSelect = document.getElementById('new-plan');
+            const paidNow = document.getElementById('new-paid-now').checked;
+            const methodBox = document.getElementById('new-payment-method-box');
+            const badge = document.getElementById('new-member-price-badge');
+            if (!planSelect || !badge) return;
+
+            const selectedMethodEl = document.querySelector('input[name="new-pay-method"]:checked');
+            const isTransfer = selectedMethodEl && selectedMethodEl.value === 'Transferencia';
+            const price = getPlanPrice(planSelect.value, isTransfer);
+
+            if (paidNow) {
+                methodBox.classList.remove('opacity-40', 'pointer-events-none');
+                badge.textContent = `$${price.toLocaleString('es-AR')} (${isTransfer ? 'Transf.' : 'Efectivo'})`;
+                badge.className = isTransfer
+                    ? 'text-xs font-bold text-sky-700 bg-white px-2.5 py-1 rounded-lg border border-sky-200'
+                    : 'text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-emerald-200';
+            } else {
+                methodBox.classList.add('opacity-40', 'pointer-events-none');
+                badge.textContent = 'Pendiente de pago';
+                badge.className = 'text-xs font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200';
+            }
+        }
+
+        async function handleNewMember(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-name').value;
+            const dni = document.getElementById('new-dni').value;
+            const phone = document.getElementById('new-phone').value;
+            const email = document.getElementById('new-email').value;
+            const plan = document.getElementById('new-plan').value;
+            const routineTemplateId = document.getElementById('new-routine-type').value;
+            const customFileInput = document.getElementById('new-custom-excel');
+            const paidNow = document.getElementById('new-paid-now').checked;
+            const selectedMethodEl = document.querySelector('input[name="new-pay-method"]:checked');
+            const payMethod = selectedMethodEl ? selectedMethodEl.value : 'Efectivo';
+            const isTransfer = payMethod === 'Transferencia';
+
+            const template = routineTemplates.find(r => r.id === routineTemplateId) || routineTemplates[0];
+            const planDays = getPlanDays(plan);
+
+            let routineType = 'general';
+            let routineTitle = template ? template.title : 'Rutina General';
+            let customExcel = null;
+
+            if (customFileInput && customFileInput.files && customFileInput.files[0]) {
+                try {
+                    customExcel = await parseExcelFile(customFileInput.files[0]);
+                    routineType = 'custom';
+                    routineTitle = `Personalizada - ${name}`;
+                } catch (err) {
+                    showToast('No se pudo leer el archivo Excel adjunto');
+                    return;
+                }
+            }
+
+            const newMember = {
+                id: Date.now(),
+                name,
+                dni,
+                phone,
+                email,
+                plan,
+                dueDate: paidNow ? getRelativeDate(planDays) : getRelativeDate(-1),
+                mailSent: false,
+                routineType,
+                routineTemplateId: routineType === 'general' ? template?.id : null,
+                routineTitle,
+                customExcel
+            };
+
+            members.unshift(newMember);
+            let toastMsg = `Socio ${name} registrado correctamente`;
+            if (paidNow) {
+                const chargedAmount = getPlanPrice(plan, isTransfer);
+                monthlyRevenue += chargedAmount;
+                toastMsg = `Socio ${name} inscrito • Cobrado $${chargedAmount.toLocaleString('es-AR')} (${payMethod})`;
+            }
+
+            e.target.reset();
+            updateNewMemberPricePreview();
+            closeModal('modal-new-member');
+            refreshAllViews();
+            showToast(toastMsg);
+        }
+
+        // Abrir Modal de Cobro
+        function openPaymentModal(memberId) {
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+
+            const status = getMemberStatus(member.dueDate);
+            document.getElementById('pay-member-id').value = member.id;
+            document.getElementById('pay-member-name').textContent = `${member.name} (${member.plan})`;
+            document.getElementById('pay-member-status').textContent = `Estado actual: ${status.label} (Vencía: ${formatDateES(member.dueDate)})`;
+            document.getElementById('pay-method').value = 'Efectivo';
+            document.getElementById('pay-amount').value = getPlanPrice(member.plan, false);
+            document.getElementById('pay-duration').value = String(getPlanDays(member.plan));
+
+            openModal('modal-payment');
+        }
+
+        function updatePaymentAmountByMethod() {
+            const memberId = Number(document.getElementById('pay-member-id').value);
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+            const method = document.getElementById('pay-method').value;
+            const isTransfer = method !== 'Efectivo';
+            document.getElementById('pay-amount').value = getPlanPrice(member.plan, isTransfer);
+        }
+
+        // Procesar Pago
+        function handlePaymentSubmit(e) {
+            e.preventDefault();
+            const memberId = Number(document.getElementById('pay-member-id').value);
+            const amount = Number(document.getElementById('pay-amount').value);
+            const durationDays = Number(document.getElementById('pay-duration').value);
+
+            const member = members.find(m => m.id === memberId);
+            if (member) {
+                member.dueDate = getRelativeDate(durationDays);
+                member.mailSent = false;
+                monthlyRevenue += amount;
+                closeModal('modal-payment');
+                refreshAllViews();
+                showToast(`Pago de $${amount.toLocaleString('es-AR')} registrado para ${member.name}`);
+            }
+        }
+
+        // Abrir Modal de Rutina (General o Personalizada)
+        function setRoutineMode(mode) {
+            currentRoutineModalMode = mode;
+            const btnGen = document.getElementById('btn-mode-general');
+            const btnCus = document.getElementById('btn-mode-custom');
+            const boxGen = document.getElementById('routine-mode-general-box');
+            const boxCus = document.getElementById('routine-mode-custom-box');
+
+            if (mode === 'general') {
+                btnGen.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all bg-white text-sky-700 shadow-2xs cursor-pointer';
+                btnCus.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-800 cursor-pointer';
+                boxGen.classList.remove('hidden');
+                boxCus.classList.add('hidden');
+            } else {
+                btnCus.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all bg-white text-emerald-700 shadow-2xs cursor-pointer';
+                btnGen.className = 'py-2 px-3 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-800 cursor-pointer';
+                boxCus.classList.remove('hidden');
+                boxGen.classList.add('hidden');
+            }
+        }
+
+        function openRoutineModal(memberId) {
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+
+            document.getElementById('routine-member-id').value = member.id;
+            document.getElementById('routine-member-subtitle').textContent = `Socio: ${member.name} • Plan: ${member.plan}`;
+
+            const genSelect = document.getElementById('routine-general-select');
+            genSelect.innerHTML = routineTemplates.map(r =>
+                `<option value="${r.id}">${r.title} (${r.fileName})</option>`
+            ).join('');
+
+            if (member.routineTemplateId) {
+                genSelect.value = member.routineTemplateId;
+            }
+
+            document.getElementById('routine-custom-title').value = member.routineType === 'custom' ? member.routineTitle : `Personalizada - ${member.name}`;
+            document.getElementById('routine-custom-file').value = '';
+            document.getElementById('routine-current-file-label').textContent = member.customExcel
+                ? `Archivo actual cargado: ${member.customExcel.fileName}`
+                : 'Aún no tiene un archivo Excel personalizado cargado.';
+
+            setRoutineMode(member.routineType || 'general');
+            openModal('modal-routine');
+            lucide.createIcons();
+        }
+
+        // Guardar Asociación de Rutina
+        async function handleRoutineSave(e) {
+            e.preventDefault();
+            const memberId = Number(document.getElementById('routine-member-id').value);
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+
+            if (currentRoutineModalMode === 'general') {
+                const tplId = document.getElementById('routine-general-select').value;
+                const tpl = routineTemplates.find(r => r.id === tplId);
+                if (tpl) {
+                    member.routineType = 'general';
+                    member.routineTemplateId = tpl.id;
+                    member.routineTitle = tpl.title;
+                }
+            } else {
+                const customTitle = document.getElementById('routine-custom-title').value.trim() || `Personalizada - ${member.name}`;
+                const fileInput = document.getElementById('routine-custom-file');
+
+                if (fileInput.files && fileInput.files[0]) {
+                    try {
+                        member.customExcel = await parseExcelFile(fileInput.files[0]);
+                    } catch (err) {
+                        showToast('Error al leer el archivo Excel');
+                        return;
+                    }
+                } else if (!member.customExcel) {
+                    showToast('Seleccioná un archivo Excel (.xlsx) para la rutina personalizada');
+                    return;
+                }
+
+                member.routineType = 'custom';
+                member.routineTemplateId = null;
+                member.routineTitle = customTitle;
+            }
+
+            closeModal('modal-routine');
+            refreshAllViews();
+            showToast(`Rutina asociada a ${member.name} actualizada`);
+        }
+
+        // ==========================================
+        // CONFIGURACIÓN: PLANES Y RUTINAS BASE
+        // ==========================================
+        function syncDynamicSelects() {
+            const planFilterEl = document.getElementById('plan-filter');
+            if (planFilterEl) {
+                const currentVal = planFilterEl.value;
+                planFilterEl.innerHTML = `<option value="all">Todos los planes activos</option>` +
+                    gymPlans.map(p => `<option value="${p.name}">${p.name} ($${p.price.toLocaleString('es-AR')})</option>`).join('');
+                planFilterEl.value = gymPlans.some(p => p.name === currentVal) ? currentVal : 'all';
+            }
+
+            const newPlanEl = document.getElementById('new-plan');
+            if (newPlanEl) {
+                newPlanEl.innerHTML = gymPlans.map(p =>
+                    `<option value="${p.name}">${p.name} ($${p.price.toLocaleString('es-AR')} Ef. / $${(p.transferPrice ?? p.price).toLocaleString('es-AR')} Transf.)</option>`
+                ).join('');
+                updateNewMemberPricePreview();
+            }
+
+            const newRoutineEl = document.getElementById('new-routine-type');
+            if (newRoutineEl) {
+                newRoutineEl.innerHTML = routineTemplates.map(r =>
+                    `<option value="${r.id}">${r.title}</option>`
+                ).join('');
+            }
+        }
+
+        function renderSettings() {
+            const plansList = document.getElementById('settings-plans-list');
+            plansList.innerHTML = '';
+
+            gymPlans.forEach(p => {
+                plansList.innerHTML += `
+                    <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <p class="font-bold text-sm text-slate-800">${p.name}</p>
+                            <p class="text-xs text-slate-500">Vigencia: ${p.days} día(s)</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5" title="Precio Efectivo">
+                                <span class="text-[11px] font-semibold text-slate-400 mr-1">Ef. $</span>
+                                <input type="number" value="${p.price}" onchange="updatePlanPrice('${p.id}', 'price', this.value)" class="w-20 text-xs font-bold text-slate-800 bg-transparent focus:outline-none">
+                            </div>
+                            <div class="flex items-center bg-sky-50/60 border border-sky-200 rounded-xl px-2.5 py-1.5" title="Precio Transferencia">
+                                <span class="text-[11px] font-semibold text-sky-600 mr-1">Tr. $</span>
+                                <input type="number" value="${p.transferPrice ?? p.price}" onchange="updatePlanPrice('${p.id}', 'transferPrice', this.value)" class="w-20 text-xs font-bold text-sky-900 bg-transparent focus:outline-none">
+                            </div>
+                            <button onclick="deletePlan('${p.id}')" title="Eliminar plan" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const routinesList = document.getElementById('settings-routines-list');
+            routinesList.innerHTML = '';
+
+            routineTemplates.forEach(r => {
+                routinesList.innerHTML += `
+                    <div class="py-3.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm text-slate-800 truncate">${r.title}</p>
+                            <p class="text-[11px] text-slate-500 font-mono truncate mt-0.5">${r.fileName}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <button onclick="previewTemplateExcel('${r.id}')" title="Previsualizar Excel" class="p-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteRoutineTemplate('${r.id}')" title="Eliminar rutina general" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            lucide.createIcons();
+        }
+
+        function handleAddPlan(e) {
+            e.preventDefault();
+            const name = document.getElementById('cfg-plan-name').value.trim();
+            const price = Number(document.getElementById('cfg-plan-price').value);
+            const transferPrice = Number(document.getElementById('cfg-plan-transfer').value);
+            const days = Number(document.getElementById('cfg-plan-days').value) || 30;
+
+            if (!name) return;
+            gymPlans.push({ id: 'p_' + Date.now(), name, price, transferPrice, days });
+            e.target.reset();
+            document.getElementById('cfg-plan-days').value = 30;
+
+            syncDynamicSelects();
+            renderSettings();
+            showToast(`Plan "${name}" agregado`);
+        }
+
+        function updatePlanPrice(planId, field, newPrice) {
+            const plan = gymPlans.find(p => p.id === planId);
+            if (plan) {
+                plan[field] = Number(newPrice) || 0;
+                syncDynamicSelects();
+                showToast(`Tarifa de "${plan.name}" actualizada`);
+            }
+        }
+
+        function deletePlan(planId) {
+            if (gymPlans.length <= 1) {
+                showToast('Debe existir al menos un plan activo');
+                return;
+            }
+            gymPlans = gymPlans.filter(p => p.id !== planId);
+            syncDynamicSelects();
+            renderSettings();
+            showToast('Plan eliminado');
+        }
+
+        async function handleAddRoutineTemplate(e) {
+            e.preventDefault();
+            const title = document.getElementById('cfg-routine-name').value.trim();
+            const fileInput = document.getElementById('cfg-routine-excel');
+
+            if (!title || !fileInput.files || !fileInput.files[0]) return;
+
+            try {
+                const parsed = await parseExcelFile(fileInput.files[0]);
+                routineTemplates.push({
+                    id: 'r_' + Date.now(),
+                    title,
+                    fileName: parsed.fileName,
+                    sheets: parsed.sheets
+                });
+                e.target.reset();
+
+                syncDynamicSelects();
+                renderSettings();
+                renderRoutinesGrid();
+                showToast(`Rutina general "${title}" cargada con Excel`);
+            } catch (err) {
+                showToast('No se pudo procesar el archivo Excel');
+            }
+        }
+
+        function deleteRoutineTemplate(templateId) {
+            if (routineTemplates.length <= 1) {
+                showToast('Debe haber al menos una rutina general');
+                return;
+            }
+            routineTemplates = routineTemplates.filter(r => r.id !== templateId);
+            syncDynamicSelects();
+            renderSettings();
+            renderRoutinesGrid();
+            showToast('Rutina general eliminada');
+        }
+
+        // ==========================================
+        // CONTROL DE ACCESO (CHECK-IN)
+        // ==========================================
+        function checkMemberAccess() {
+            const query = normalizeText(document.getElementById('checkin-input').value);
+            const resultBox = document.getElementById('checkin-result');
+            if (!query) return;
+
+            const member = members.find(m => normalizeText(m.dni) === query || normalizeText(m.name).includes(query));
+            resultBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'bg-amber-50', 'border-amber-200', 'bg-rose-50', 'border-rose-200');
+
+            if (!member) {
+                resultBox.classList.add('bg-rose-50', 'border-rose-200');
+                resultBox.innerHTML = `
+                    <div class="flex items-center gap-3 text-rose-700">
+                        <i data-lucide="user-x" class="w-6 h-6"></i>
+                        <div>
+                            <p class="font-bold text-sm">Socio no encontrado</p>
+                            <p class="text-xs">Verificá el DNI ingresado o dalo de alta como nuevo socio.</p>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const status = getMemberStatus(member.dueDate);
+
+            if (status.code === 'ok') {
+                resultBox.classList.add('bg-emerald-50', 'border-emerald-200');
+                resultBox.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-emerald-600">Acceso Permitido</span>
+                            <h4 class="text-lg font-bold text-slate-800">${member.name}</h4>
+                            <p class="text-xs text-slate-600 mt-0.5">Plan: ${member.plan} • Vence: ${formatDateES(member.dueDate)}</p>
+                        </div>
+                        <i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-500"></i>
+                    </div>
+                `;
+            } else if (status.code === 'warning') {
+                resultBox.classList.add('bg-amber-50', 'border-amber-200');
+                resultBox.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-amber-600">Acceso Permitido (Aviso)</span>
+                            <h4 class="text-lg font-bold text-slate-800">${member.name}</h4>
+                            <p class="text-xs text-amber-800 font-medium mt-0.5">⚠️ ${status.label} (${formatDateES(member.dueDate)})</p>
+                        </div>
+                        <i data-lucide="alert-circle" class="w-10 h-10 text-amber-500"></i>
+                    </div>
+                `;
+            } else {
+                resultBox.classList.add('bg-rose-50', 'border-rose-200');
+                resultBox.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-rose-600">Cuota Vencida - Requiere Pago</span>
+                            <h4 class="text-lg font-bold text-slate-800">${member.name}</h4>
+                            <p class="text-xs text-rose-700 font-medium mt-0.5">⛔ ${status.label} (${formatDateES(member.dueDate)})</p>
+                        </div>
+                        <button onclick="openPaymentModal(${member.id})" class="px-4 py-2 bg-rose-600 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer">
+                            Cobrar Ahora
+                        </button>
+                    </div>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // UTILIDADES E INICIALIZACIÓN
+        // ==========================================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        function refreshAllViews() {
+            syncDynamicSelects();
+            renderDashboard();
+            renderMembersTable();
+            renderRoutinesGrid();
+            renderSettings();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const todayStr = new Date().toLocaleDateString('es-AR', options);
+            document.getElementById('current-date').textContent = todayStr.charAt(0).toUpperCase() + todayStr.slice(1);
+
+            refreshAllViews();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
